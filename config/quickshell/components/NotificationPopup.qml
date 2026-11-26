@@ -44,23 +44,38 @@ PanelWindow {
         opacity: root.isNotifMode ? 1.0 : 0.0
 
         Behavior on opacity {
-            NumberAnimation { duration: 200; easing.type: Easing.InOutCubic }
+            NumberAnimation { duration: ShellState.animDur(200, 140); easing.type: ShellState.animPrimaryEase }
         }
 
-        transform: Scale {
-            origin.x: notifContent.width / 2
-            origin.y: 0
-            xScale: 1.0
-            yScale: ShellState.islandDeformScaleY
-        }
+        Item {
+            id: notifDeformBox
+            width: Theme.notifCardWidth
+            height: ShellState.targetNotifHeight + 6
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 0
 
-        ListView {
-            id: notifList
-            anchors.fill: parent
-            anchors.leftMargin: 6
-            anchors.rightMargin: 6
-            anchors.topMargin: 3
-            anchors.bottomMargin: 3
+            Behavior on height {
+                enabled: root.isNotifMode && ShellState.centerIslandHeight > Theme.barHeight + 12
+                NumberAnimation { duration: ShellState.animDur(340, 250); easing.type: ShellState.animPrimaryEase }
+            }
+
+            readonly property real wProg: Math.min(1.0, Math.max(0.0, (ShellState.smoothCenterIslandWidth - ShellState.centerIslandBaseWidth) / Math.max(1, width - ShellState.centerIslandBaseWidth)))
+            readonly property real hProg: Math.min(1.0, Math.max(0.0, (ShellState.smoothCenterIslandHeight - Theme.barHeight) / Math.max(1, height - Theme.barHeight)))
+
+            transform: Scale {
+                origin.x: notifDeformBox.width / 2
+                origin.y: 0
+                xScale: (0.78 + 0.22 * notifDeformBox.wProg) * ShellState.islandDeformScaleX
+                yScale: (0.78 + 0.22 * notifDeformBox.hProg) * ShellState.islandDeformScaleY
+            }
+
+            ListView {
+                id: notifList
+                anchors.fill: parent
+                anchors.leftMargin: 6
+                anchors.rightMargin: 6
+                anchors.topMargin: 3
+                anchors.bottomMargin: 3
             spacing: 0
             model: ShellState.activeNotifsModel
             interactive: false
@@ -98,6 +113,17 @@ PanelWindow {
                     }
                 }
 
+                Timer {
+                    id: hoverGraceTimer
+                    interval: 1600
+                    repeat: false
+                    onTriggered: {
+                        if (!cardMouse.containsMouse) {
+                            ShellState.dismissActiveNotif(notifCard.index);
+                        }
+                    }
+                }
+
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
@@ -110,7 +136,7 @@ PanelWindow {
                     Rectangle {
                         Layout.preferredWidth: 42
                         Layout.preferredHeight: 42
-                        radius: 12
+                        radius: 14
                         color: Theme.glassCard
                         clip: true
 
@@ -168,22 +194,26 @@ PanelWindow {
 
                             // Close Button
                             Rectangle {
-                                width: 20
-                                height: 20
-                                radius: 10
-                                color: closeArea.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                                scale: closeArea.pressed ? 0.88 : (closeArea.containsMouse ? 1.08 : 1.0)
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                                radius: 11
+                                color: closeArea.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                                border.width: 1
+                                border.color: closeArea.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                                scale: closeArea.pressed ? 0.90 : (closeArea.containsMouse ? 1.05 : 1.0)
 
-                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                                Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "󰅖"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 12
+                                    text: "✕"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
                                     color: closeArea.containsMouse ? Theme.text : Theme.subtext
-                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                    Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                                 }
 
                                 MouseArea {
@@ -215,7 +245,7 @@ PanelWindow {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             color: Theme.subtext
-                            wrapMode: Text.Wrap
+                            wrapMode: Text.NoWrap
                             maximumLineCount: 1
                             elide: Text.ElideRight
                         }
@@ -236,6 +266,7 @@ PanelWindow {
 
                 // Interactive click-to-activate and hover-to-dismiss handler
                 MouseArea {
+                    id: cardMouse
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     z: -1
@@ -244,11 +275,12 @@ PanelWindow {
                     onEntered: {
                         notifCard.hoveredOnce = true;
                         autoDismissTimer.stop();
+                        hoverGraceTimer.stop();
                     }
 
                     onExited: {
                         if (notifCard.hoveredOnce) {
-                            ShellState.dismissActiveNotif(notifCard.index);
+                            hoverGraceTimer.restart();
                         }
                     }
 
@@ -257,6 +289,7 @@ PanelWindow {
                     }
                 }
             }
+        }
         }
     }
 }

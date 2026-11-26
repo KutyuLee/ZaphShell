@@ -25,9 +25,9 @@ ColumnLayout {
     enabled: alertsTab.activeTab === 2
     transform: Translate {
         x: alertsTab.activeTab === 2 ? 0 : 16
-        Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: ShellState.animDur(240, 170); easing.type: ShellState.animPrimaryEase } }
     }
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on opacity { NumberAnimation { duration: ShellState.animDur(180, 130); easing.type: ShellState.animPrimaryEase } }
 
     component LiquidGlassLens: ShaderEffect {
         required property real lensScreenX
@@ -38,7 +38,7 @@ ColumnLayout {
         property color tintColor: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : Qt.rgba(0.16, 0.19, 0.26, 0.08)
         property color rimColor: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.85) : Qt.rgba(1.0, 1.0, 1.0, 0.72)
         property real bevelWidth: 0.15
-        property real frost: 0.60
+        property real frost: 0.65
 
         visible: alertsTab.liquidActive
         property var uSource: alertsTab.desktopSource
@@ -235,13 +235,13 @@ ColumnLayout {
             anchors.top: parent.top
             width: parent.width
             height: 82
-            cornerRadius: 16
-            color: alertsTab.liquidActive ? "transparent" : Qt.rgba(0.05, 0.06, 0.10, 0.34)
+            cornerRadius: 20
+            color: alertsTab.liquidActive ? "transparent" : Theme.glassCard
             border.width: alertsTab.liquidActive ? 0 : 1
-            border.color: alertsTab.liquidActive ? "transparent" : Qt.rgba(1.0, 1.0, 1.0, 0.14)
+            border.color: alertsTab.liquidActive ? "transparent" : Theme.glassBorder
             opacity: ShellState.notifHistoryModel.count === 0 ? 1.0 : 0.0
             visible: opacity > 0.01
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Behavior on opacity { NumberAnimation { duration: ShellState.animDur(180, 130); easing.type: ShellState.animPrimaryEase } }
 
             LiquidGlassLens {
                 anchors.fill: parent
@@ -382,20 +382,20 @@ ColumnLayout {
 
             add: Transition {
                 ParallelAnimation {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: ShellState.animDur(220, 155); easing.type: ShellState.animPrimaryEase }
+                    NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: ShellState.animDur(240, 170); easing.type: ShellState.animPrimaryEase }
                 }
             }
 
             remove: Transition {
                 ParallelAnimation {
-                    NumberAnimation { property: "opacity"; to: 0; duration: 210; easing.type: Easing.OutCubic }
-                    NumberAnimation { property: "scale"; to: 0.94; duration: 210; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "opacity"; to: 0; duration: ShellState.animDur(210, 145); easing.type: ShellState.animPrimaryEase }
+                    NumberAnimation { property: "scale"; to: 0.94; duration: ShellState.animDur(210, 145); easing.type: ShellState.animPrimaryEase }
                 }
             }
 
             displaced: Transition {
-                NumberAnimation { property: "y"; duration: 190; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "y"; duration: ShellState.animDur(190, 135); easing.type: ShellState.animPrimaryEase }
             }
 
             delegate: GlassBox {
@@ -406,16 +406,16 @@ ColumnLayout {
 
                 width: alertsListView.width
                 height: notifCol.implicitHeight + 22
-                cornerRadius: 16
+                cornerRadius: 20
                 hovered: cardMouse.containsMouse
                 pressed: cardMouse.pressed
                 color: alertsTab.liquidActive
                     ? "transparent"
-                    : (cardMouse.containsMouse ? Qt.rgba(0.08, 0.09, 0.13, 0.48) : Qt.rgba(0.05, 0.06, 0.10, 0.36))
+                    : (cardMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard)
                 border.width: alertsTab.liquidActive ? 0 : 1
                 border.color: alertsTab.liquidActive
                     ? "transparent"
-                    : (cardMouse.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.22) : Qt.rgba(1.0, 1.0, 1.0, 0.14))
+                    : (cardMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder)
 
                 LiquidGlassLens {
                     anchors.fill: parent
@@ -493,9 +493,9 @@ ColumnLayout {
                         duration: 0
                     }
                     ParallelAnimation {
-                        NumberAnimation { target: notifCard; property: "enterOffsetY"; to: 0; duration: 240; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: notifCard; property: "enterOpacity"; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: notifCard; property: "enterScale"; to: 1.0; duration: 240; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: notifCard; property: "enterOffsetY"; to: 0; duration: ShellState.animDur(240, 170); easing.type: ShellState.animPrimaryEase }
+                        NumberAnimation { target: notifCard; property: "enterOpacity"; to: 1.0; duration: ShellState.animDur(220, 155); easing.type: ShellState.animPrimaryEase }
+                        NumberAnimation { target: notifCard; property: "enterScale"; to: 1.0; duration: ShellState.animDur(240, 170); easing.type: ShellState.animPrimaryEase }
                     }
                 }
 
@@ -504,9 +504,9 @@ ColumnLayout {
                     running: ShellState.isClearingHistory
                     PauseAnimation { duration: Math.max(0, Math.min(notifCard.index, 6)) * 65 }
                     ParallelAnimation {
-                        NumberAnimation { target: notifCard; property: "clearOffsetY"; to: -18; duration: 260; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: notifCard; property: "clearOpacity"; to: 0.0; duration: 240; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: notifCard; property: "clearScale"; to: 0.94; duration: 260; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: notifCard; property: "clearOffsetY"; to: -18; duration: ShellState.animDur(260, 180); easing.type: ShellState.animPrimaryEase }
+                        NumberAnimation { target: notifCard; property: "clearOpacity"; to: 0.0; duration: ShellState.animDur(240, 170); easing.type: ShellState.animPrimaryEase }
+                        NumberAnimation { target: notifCard; property: "clearScale"; to: 0.94; duration: ShellState.animDur(260, 180); easing.type: ShellState.animPrimaryEase }
                     }
                 }
 
@@ -596,24 +596,25 @@ ColumnLayout {
                         // Dismiss '✕' Button (z: 10)
                         Rectangle {
                             z: 10
-                            Layout.preferredWidth: 24
-                            Layout.preferredHeight: 24
-                            radius: 12
-                            color: dismissMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                            border.color: dismissMouse.containsMouse ? Theme.glassHighlight : "transparent"
+                            Layout.preferredWidth: 22
+                            Layout.preferredHeight: 22
+                            radius: 11
+                            color: dismissMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                            border.color: dismissMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder
                             border.width: 1
-                            scale: dismissMouse.pressed ? 0.88 : (dismissMouse.containsMouse ? 1.06 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 120) } }
-                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 120) } }
+                            scale: dismissMouse.pressed ? 0.90 : (dismissMouse.containsMouse ? 1.05 : 1.0)
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "󰅖"
-                                font.family: Theme.iconFont
-                                font.pixelSize: 11
+                                text: "✕"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
                                 color: dismissMouse.containsMouse ? Theme.text : Theme.subtext
-                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 120) } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                             }
 
                             MouseArea {

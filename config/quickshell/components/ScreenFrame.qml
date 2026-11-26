@@ -22,9 +22,19 @@ PanelWindow {
         right: 0
     }
 
+    property bool overlayMode: false
+    readonly property bool isFullscreenActive: root.overlayMode && ShellState.hasFullscreenOnScreen(root.screen)
+    readonly property bool leftOverlayActive: root.ownsActivePanel && !ShellState.lockVisualOpen
+        && (ShellState.leftIslandMode !== "collapsed" || ShellState.leftIslandHeight > Theme.barHeight + 0.5)
+    readonly property bool centerOverlayActive: root.ownsActivePanel && !ShellState.lockVisualOpen
+        && (ShellState.centerIslandMode !== "collapsed" || ShellState.centerIslandHeight > Theme.barHeight + 0.5 || ShellState.centerIslandY > Theme.barTopGap + 0.5)
+    readonly property bool rightOverlayActive: root.ownsActivePanel && !ShellState.lockVisualOpen
+        && (ShellState.rightIslandMode !== "collapsed" || ShellState.rightIslandHeight > Theme.barHeight + 0.5)
+    readonly property bool dismissActive: ShellState.anyDismissiblePanelOpen && !ShellState.lockVisualOpen && (!root.overlayMode || root.isFullscreenActive)
+
     color: "transparent"
-    WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.namespace: "quickshell-frame"
+    WlrLayershell.layer: root.overlayMode ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.namespace: root.overlayMode ? "quickshell-frame-overlay" : "quickshell-frame"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
 
@@ -32,15 +42,15 @@ PanelWindow {
     Item {
         id: backdropDismissMask
         x: 0
-        y: (ShellState.anyDismissiblePanelOpen && !ShellState.lockVisualOpen) ? Theme.barBottomY : 0
-        width: (ShellState.anyDismissiblePanelOpen && !ShellState.lockVisualOpen) ? root.width : 0
-        height: (ShellState.anyDismissiblePanelOpen && !ShellState.lockVisualOpen) ? Math.max(0, root.height - Theme.barBottomY) : 0
+        y: root.dismissActive ? (root.overlayMode ? 0 : Theme.barBottomY) : 0
+        width: root.dismissActive ? root.width : 0
+        height: root.dismissActive ? (root.overlayMode ? root.height : Math.max(0, root.height - Theme.barBottomY)) : 0
     }
     mask: Region { item: backdropDismissMask }
 
     MouseArea {
         anchors.fill: backdropDismissMask
-        enabled: ShellState.anyDismissiblePanelOpen && !ShellState.lockVisualOpen
+        enabled: root.dismissActive
         onClicked: ShellState.closeAll()
     }
 
@@ -59,6 +69,7 @@ PanelWindow {
     readonly property bool ownsActivePanel: root.screenName === ShellState.activeMonitorName
 
     function syncMainScreenBounds() {
+        if (root.overlayMode) return;
         if (root.w > 0 && root.h > 0) {
             const sx = root.screen ? Number(root.screen.x || 0) : 0;
             const sy = root.screen ? Number(root.screen.y || 0) : 0;
@@ -73,7 +84,7 @@ PanelWindow {
     // Shared per-monitor offscreen compositor (wallpaper + live app windows on this monitor) feeding Liquid Glass on all capsules
     DesktopCaptureSource {
         id: desktopCap
-        active: ShellState.liquidGlassEnabled && !ShellState.lockVisualOpen
+        active: ShellState.liquidGlassEnabled && !ShellState.lockVisualOpen && !root.overlayMode
         targetScreen: root.screen
         sceneWidth: root.w
         sceneHeight: root.h
@@ -105,6 +116,24 @@ PanelWindow {
                 desktopCap.refreshNow();
             }
         }
+        function onAudioPanelOpenChanged() {
+            if (root.ownsActivePanel && ShellState.audioPanelOpen) {
+                ShellState.scheduleDesktopRefresh(5);
+                desktopCap.refreshNow();
+            }
+        }
+        function onNetworkPanelOpenChanged() {
+            if (root.ownsActivePanel && ShellState.networkPanelOpen) {
+                ShellState.scheduleDesktopRefresh(5);
+                desktopCap.refreshNow();
+            }
+        }
+        function onAwakePanelOpenChanged() {
+            if (root.ownsActivePanel && ShellState.awakePanelOpen) {
+                ShellState.scheduleDesktopRefresh(5);
+                desktopCap.refreshNow();
+            }
+        }
         function onIsFloatingModalModeChanged() {
             if (root.ownsActivePanel && ShellState.isFloatingModalMode) {
                 ShellState.scheduleDesktopRefresh(5);
@@ -125,7 +154,7 @@ PanelWindow {
         }
     }
 
-    readonly property bool liquidGlassReady: ShellState.liquidGlassEnabled && desktopCap.ready
+    readonly property bool liquidGlassReady: !root.overlayMode && ShellState.liquidGlassEnabled && desktopCap.ready
 
     // Reusable helper: standard dark translucent gradient shown when Liquid Glass is disabled or on secondary monitors
     component StandardCapsuleFill: Rectangle {
@@ -141,9 +170,21 @@ PanelWindow {
     }
 
     // ================= 3 MORPHING BAR ISLANDS + CENTER DYNAMIC ISLAND =================
+    Item {
+        id: shellChromeRoot
+        anchors.fill: parent
+        enabled: !ShellState.startupShellHidden
+        opacity: ShellState.startupShellHidden ? 0.0 : 1.0
+        Behavior on opacity { NumberAnimation { duration: 720; easing.type: Easing.InOutCubic } }
+        transform: Translate {
+            y: ShellState.startupShellHidden ? -18 : 0
+            Behavior on y { NumberAnimation { duration: 760; easing.type: Easing.OutQuart } }
+        }
+
     // 1. Left Morphing Capsule (Arch + Workspaces + Scratchpads -> morphs in-place into System Menu)
     Rectangle {
         id: leftCapsule
+        visible: !root.overlayMode || (root.isFullscreenActive && root.leftOverlayActive)
         x: root.barX
         y: root.barTopY
         width: root.ownsActivePanel ? ShellState.leftIslandWidth : ShellState.getSecondaryBarWidth(root.screenName, "left", ShellState.leftIslandBaseWidth)
@@ -151,6 +192,11 @@ PanelWindow {
         radius: root.ownsActivePanel ? ShellState.leftIslandRadius : root.barR
         color: "transparent"
         border.width: 0
+
+        Behavior on width {
+            enabled: !root.ownsActivePanel
+            NumberAnimation { duration: ShellState.animDur(320, 220); easing.type: ShellState.animPrimaryEase }
+        }
 
         StandardCapsuleFill {
             visible: !root.liquidGlassReady
@@ -183,7 +229,8 @@ PanelWindow {
     // 2. Center Dynamic Island (Active Window / Live Media -> morphs into Volume/Power/Notif/Control Center/Floating Modals)
     Rectangle {
         id: centerCapsule
-        visible: root.isMainMonitor || ShellState.secondaryFullBar
+        visible: (root.isMainMonitor || ShellState.secondaryFullBar) && (!root.overlayMode || (root.isFullscreenActive && root.centerOverlayActive))
+        readonly property bool isSolidDarkModal: root.ownsActivePanel && (ShellState.centerIslandMode === "settings" || ShellState.centerIslandMode === "cheatSheet")
         width: root.ownsActivePanel ? ShellState.centerIslandWidth : ShellState.getSecondaryBarWidth(root.screenName, "center", ShellState.centerIslandBaseWidth)
         height: root.ownsActivePanel ? ShellState.centerIslandHeight : Theme.barHeight
         x: (root.w - width) / 2
@@ -193,12 +240,12 @@ PanelWindow {
         border.width: 0
 
         StandardCapsuleFill {
-            visible: !root.liquidGlassReady
+            visible: !root.liquidGlassReady && !(centerCapsule.isSolidDarkModal && solidModalOverlay.opacity > 0.98)
         }
 
         LiquidGlassEffect {
             anchors.fill: parent
-            visible: root.liquidGlassReady
+            visible: root.liquidGlassReady && !(centerCapsule.isSolidDarkModal && solidModalOverlay.opacity > 0.98)
             desktopSource: desktopCap.textureSource
             screenX: centerCapsule.x
             screenY: centerCapsule.y
@@ -209,28 +256,28 @@ PanelWindow {
             screenHeight: root.h
         }
 
-        // Extra frosted matte readability surface when Settings or Shortcuts is open
+        // Deep obsidian non-glass modal surface for Settings & Shortcuts (replaces Liquid Glass and gray haze)
         Rectangle {
+            id: solidModalOverlay
             anchors.fill: parent
             radius: parent.radius
-            opacity: (root.ownsActivePanel && (ShellState.centerIslandMode === "settings" || ShellState.centerIslandMode === "cheatSheet")) ? 1.0 : 0.0
+            opacity: centerCapsule.isSolidDarkModal ? 1.0 : 0.0
             visible: opacity > 0.005
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Theme.lightMode ? Qt.rgba(0.95, 0.96, 0.99, 0.88) : Qt.rgba(0.06, 0.07, 0.10, 0.88) }
-                GradientStop { position: 1.0; color: Theme.lightMode ? Qt.rgba(0.90, 0.92, 0.97, 0.94) : Qt.rgba(0.04, 0.05, 0.08, 0.93) }
+                GradientStop { position: 0.0; color: Theme.lightMode ? Qt.rgba(0.96, 0.965, 0.98, 0.985) : Qt.rgba(0.024, 0.024, 0.031, 0.99) }
+                GradientStop { position: 1.0; color: Theme.lightMode ? Qt.rgba(0.93, 0.94, 0.965, 0.99) : Qt.rgba(0.014, 0.014, 0.018, 0.995) }
             }
             border.width: 1
-            border.color: Theme.glassCardBorder
-            Behavior on opacity { NumberAnimation { duration: ShellState.animDur(260, 200); easing.type: ShellState.animPrimaryEase } }
+            border.color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.09) : Qt.rgba(1.0, 1.0, 1.0, 0.08)
+            Behavior on opacity { NumberAnimation { duration: ShellState.animDur(220, 160); easing.type: ShellState.animPrimaryEase } }
         }
 
         readonly property bool isCenterPrimaryWaveMode: ShellState.centerIslandMode === "mediaToast"
             || ShellState.centerIslandMode === "ccMedia"
             || ShellState.centerIslandMode === "ccQuick"
         readonly property bool isCenterUtilityWaveMode: ShellState.centerIslandMode === "launcher"
+            || ShellState.centerIslandMode === "emoji"
             || ShellState.centerIslandMode === "clipboard"
-            || ShellState.centerIslandMode === "settings"
-            || ShellState.centerIslandMode === "cheatSheet"
 
         BottomGlassWave {
             anchors.bottom: parent.bottom
@@ -240,6 +287,7 @@ PanelWindow {
             cornerRadius: parent.radius
             intensity: 1.0
             active: ShellState.panelWavesEnabled && ShellState.isAnyMediaPlaying && root.ownsActivePanel && ShellState.centerIslandHeight > Theme.barHeight + 2
+                && !parent.isSolidDarkModal
                 && (parent.isCenterPrimaryWaveMode || parent.isCenterUtilityWaveMode)
                 && (!ShellState.liquidGlassEnabled || ShellState.centerIslandMode === "mediaToast")
         }
@@ -248,7 +296,7 @@ PanelWindow {
     // 3. Right Morphing Capsule (Tray + Weather + Battery + Clock + Bell -> morphs into Notification Center / Weather)
     Rectangle {
         id: rightCapsule
-        visible: root.isMainMonitor || ShellState.secondaryFullBar
+        visible: (root.isMainMonitor || ShellState.secondaryFullBar) && (!root.overlayMode || (root.isFullscreenActive && root.rightOverlayActive))
         width: root.ownsActivePanel ? ShellState.rightIslandWidth : ShellState.getSecondaryBarWidth(root.screenName, "right", ShellState.rightIslandBaseWidth)
         height: root.ownsActivePanel ? ShellState.rightIslandHeight : Theme.barHeight
         x: root.barRightX - width
@@ -256,6 +304,11 @@ PanelWindow {
         radius: root.ownsActivePanel ? ShellState.rightIslandRadius : root.barR
         color: "transparent"
         border.width: 0
+
+        Behavior on width {
+            enabled: !root.ownsActivePanel
+            NumberAnimation { duration: ShellState.animDur(320, 220); easing.type: ShellState.animPrimaryEase }
+        }
 
         // Full-height animated Honor-style weather sky shader (stretches from top of bar to bottom of panel)
         readonly property bool weatherSkyActive: root.ownsActivePanel && (ShellState.weatherOpen || rightCapsule.skyProgress > 0.005 || (ShellState.rightIslandOwner === "weather" && ShellState.rightIslandHeight > Theme.barHeight + 0.5))
@@ -277,7 +330,7 @@ PanelWindow {
             screenHeight: root.h
         }
         property real skyProgress: 0.0
-        onSkyProgressChanged: if (root.ownsActivePanel) ShellState.weatherSkyProgress = skyProgress
+        onSkyProgressChanged: if (root.ownsActivePanel && !root.overlayMode) ShellState.weatherSkyProgress = skyProgress
         NumberAnimation {
             id: skyFadeAnim
             target: rightCapsule
@@ -313,7 +366,7 @@ PanelWindow {
         onVisibleChanged: if (!visible) { skyFadeAnim.stop(); skyProgress = 0.0; }
 
         property real introProgress: 0.0
-        onIntroProgressChanged: if (root.ownsActivePanel) ShellState.weatherSkyIntro = introProgress
+        onIntroProgressChanged: if (root.ownsActivePanel && !root.overlayMode) ShellState.weatherSkyIntro = introProgress
         NumberAnimation {
             id: skyIntroAnim
             target: rightCapsule
@@ -347,7 +400,7 @@ PanelWindow {
         }
 
         property real skyShaderTime: 0.0
-        onSkyShaderTimeChanged: if (root.ownsActivePanel) ShellState.weatherSkyTime = skyShaderTime
+        onSkyShaderTimeChanged: if (root.ownsActivePanel && !root.overlayMode) ShellState.weatherSkyTime = skyShaderTime
         NumberAnimation on skyShaderTime {
             from: 0.0
             to: 3600.0
@@ -387,7 +440,7 @@ PanelWindow {
         height: 44
         radius: 22
         opacity: ShellState.identifyMonitorsOpen ? 1.0 : 0.0
-        visible: opacity > 0.01
+        visible: opacity > 0.01 && (!root.overlayMode || root.isFullscreenActive)
         scale: ShellState.identifyMonitorsOpen ? 1.0 : 0.90
         color: root.liquidGlassReady ? "transparent" : Theme.glassSurfaceActive
         border.width: root.liquidGlassReady ? 0 : 1
@@ -407,8 +460,8 @@ PanelWindow {
             cornerRadius: 22
             screenWidth: root.w
             screenHeight: root.h
-            tintColor: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.34) : Qt.rgba(0.10, 0.12, 0.16, 0.56)
-            rimColor: Theme.glassHighlight
+            tintColor: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.24) : Qt.rgba(0.14, 0.16, 0.22, 0.10)
+            rimColor: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.92) : Qt.rgba(1.0, 1.0, 1.0, 0.85)
         }
 
         Row {
@@ -432,5 +485,6 @@ PanelWindow {
                 color: Theme.text
             }
         }
+    }
     }
 }

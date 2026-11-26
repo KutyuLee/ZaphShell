@@ -19,7 +19,7 @@ Item {
     }
 
     // Dynamic Environment & Paths
-    readonly property string version: "0.3.2"
+    readonly property string version: "0.4.0"
     readonly property string userHome: Quickshell.env("HOME") || ""
     readonly property string configDir: userHome + "/.config/quickshell"
     readonly property string scriptsDir: configDir + "/scripts"
@@ -67,6 +67,7 @@ Item {
 
     // UI Panel visibility states
     property bool launcherOpen: false
+    property bool emojiPickerOpen: false
     property bool controlCenterOpen: false
     property bool volumeOsdOpen: false
     property bool kbOsdOpen: false
@@ -78,9 +79,132 @@ Item {
     property bool sysMenuOpen: false
     property bool weatherOpen: false
     property bool calendarOpen: false
+    property bool audioPanelOpen: false
+    property bool networkPanelOpen: false
+    property bool awakePanelOpen: false
     property bool trayMenuOpen: false
     property bool settingsOpen: false
+    property bool overviewOpen: false
+    property int overviewCycleSeq: 0
+    property int overviewCycleDir: 0
     property int settingsTab: 0 // 0: General, 1: Scratchpads
+
+    // Live Network Telemetry & Probe State (shared by Bar NetworkButton, NetworkPanel, and ControlCenter)
+    property bool netConnected: false
+    property string netType: "none"
+    property string netIface: ""
+    property string netName: "Disconnected"
+    property string netIpv4: ""
+    property string netGateway: ""
+    property string netDns: ""
+    property string netLinkSpeed: ""
+    property int netSignal: 0
+    property bool netWifiRadioOn: true
+    property string netIcon: "󰤮"
+    property string netRxText: "0 B/s"
+    property string netTxText: "0 B/s"
+    property string netRxTotal: "0 B"
+    property string netTxTotal: "0 B"
+    property int netDroppedPackets: 0
+    property int netErrorPackets: 0
+    property real netPingMs: -1
+    property real netJitterMs: 0
+    property real netPacketLoss: 0
+    property string netProbeTarget: "1.1.1.1"
+    property bool netProbeReachable: false
+    property bool netProbeReady: false
+    property bool netProbing: false
+
+    readonly property bool isNetworkMenuVisible: networkPanelOpen || (controlCenterOpen && networkExtended) || (settingsOpen && settingsTab === 3)
+
+    Process {
+        id: netTelemetryProc
+        command: [root.script("network-manager.sh"), "telemetry"]
+        stdout: SplitParser {
+            onRead: data => {
+                try {
+                    const obj = JSON.parse(String(data || "").trim());
+                    root.netConnected = Boolean(obj.connected);
+                    root.netType = String(obj.type || "none");
+                    root.netIface = String(obj.iface || "");
+                    root.netName = String(obj.name || "Disconnected");
+                    root.netIpv4 = String(obj.ipv4 || "");
+                    root.netGateway = String(obj.gateway || "");
+                    root.netDns = String(obj.dns || "");
+                    root.netLinkSpeed = String(obj.linkSpeed || "");
+                    root.netSignal = Number(obj.signal || 0);
+                    root.netWifiRadioOn = obj.wifiRadioOn !== undefined ? Boolean(obj.wifiRadioOn) : true;
+                    root.netIcon = String(obj.icon || "󰤮");
+                    root.netRxText = String(obj.rxText || "0 B/s");
+                    root.netTxText = String(obj.txText || "0 B/s");
+                    root.netRxTotal = String(obj.rxTotal || "0 B");
+                    root.netTxTotal = String(obj.txTotal || "0 B");
+                    root.netDroppedPackets = Number(obj.droppedPackets || 0);
+                    root.netErrorPackets = Number(obj.errorPackets || 0);
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: netProbeProc
+        command: [root.script("network-manager.sh"), "probe"]
+        stdout: SplitParser {
+            onRead: data => {
+                root.netProbing = false;
+                try {
+                    const obj = JSON.parse(String(data || "").trim());
+                    root.netProbeReachable = Boolean(obj.reachable);
+                    root.netProbeTarget = String(obj.target || "1.1.1.1");
+                    root.netPingMs = obj.pingMs !== undefined ? Number(obj.pingMs) : -1;
+                    root.netJitterMs = obj.jitterMs !== undefined ? Number(obj.jitterMs) : 0;
+                    root.netPacketLoss = obj.packetLoss !== undefined ? Number(obj.packetLoss) : 0;
+                    root.netProbeReady = true;
+                } catch (e) {}
+            }
+        }
+        onRunningChanged: {
+            if (!running) root.netProbing = false;
+        }
+    }
+
+    function refreshNetworkTelemetry() {
+        if (!netTelemetryProc.running) {
+            netTelemetryProc.running = true;
+        }
+    }
+
+    function runNetworkProbe() {
+        if (!netProbeProc.running) {
+            root.netProbing = true;
+            netProbeProc.running = true;
+        }
+    }
+
+    Timer {
+        id: netTelemetryPollTimer
+        interval: root.isNetworkMenuVisible ? 1500 : 6000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.refreshNetworkTelemetry()
+    }
+
+    Timer {
+        id: netProbePollTimer
+        interval: 6000
+        running: root.isNetworkMenuVisible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.runNetworkProbe()
+    }
+
+    onIsNetworkMenuVisibleChanged: {
+        if (isNetworkMenuVisible) {
+            refreshNetworkTelemetry();
+            runNetworkProbe();
+        }
+    }
     property bool identifyMonitorsOpen: false
     Timer {
         id: identifyMonitorsTimer
@@ -102,6 +226,7 @@ Item {
     property bool networkExtended: false
     property bool bluetoothExtended: false
     property bool audioExtended: false
+    property bool awakeExtended: false
     property int ccActiveTab: 0 // 0: Quick, 1: Media, 2: Alerts
 
     // Persistent User Preferences (Synced with ~/.cache/quickshell/state.json)
@@ -114,6 +239,7 @@ Item {
     property string glassExcludedApps: "virtualbox"
     property bool secondaryFullBar: true
     property bool showDebugButton: false
+    property bool startupSplashEnabled: true
     property bool musicAppsOnlyOnIsland: true
     property bool announceMediaChanges: true
     property string animationStyle: "relaxed" // "relaxed" | "snappy"
@@ -215,16 +341,89 @@ Item {
     property int sleepTimeoutMin: 15       // Inactivity minutes to suspend system (0 = never)
     property bool lockOnScreenOff: true
     property bool isScreenOff: false
+    property bool idleFadeActive: false
+
+    property int awakeTimerDurationMin: 0 // 0 = indefinite
+    property int awakeTimerRemainingSec: 0
+    property double awakeTimerEndMs: 0
+
+    Timer {
+        id: awakeCountdownTimer
+        interval: 1000
+        repeat: true
+        running: root.awakeActive && root.awakeTimerEndMs > 0
+        onTriggered: {
+            const rem = Math.ceil((root.awakeTimerEndMs - Date.now()) / 1000);
+            if (rem <= 0) {
+                root.awakeTimerEndMs = 0;
+                root.awakeTimerRemainingSec = 0;
+                root.awakeTimerDurationMin = 0;
+                root.awakePanelOpen = false;
+                root.awakeActive = false;
+            } else {
+                root.awakeTimerRemainingSec = rem;
+            }
+        }
+    }
+
+    function setAwakeTimer(minutes) {
+        const mins = Math.max(0, Number(minutes || 0));
+        root.awakeActive = true;
+        if (mins <= 0) {
+            root.awakeTimerDurationMin = 0;
+            root.awakeTimerEndMs = 0;
+            root.awakeTimerRemainingSec = 0;
+        } else {
+            root.awakeTimerDurationMin = mins;
+            root.awakeTimerEndMs = Date.now() + mins * 60 * 1000;
+            root.awakeTimerRemainingSec = mins * 60;
+        }
+    }
+
+    function turnOffAwake() {
+        root.awakeTimerDurationMin = 0;
+        root.awakeTimerEndMs = 0;
+        root.awakeTimerRemainingSec = 0;
+        root.awakePanelOpen = false;
+        root.awakeActive = false;
+    }
+
+    function toggleAwakePanel() {
+        if (root.locked) return;
+        if (!awakePanelOpen) activateFocusedMonitorIfIdle();
+        awakePanelOpen = !awakePanelOpen;
+    }
+
+    function formatAwakeRemaining(compact) {
+        const s = Math.max(0, Math.floor(root.awakeTimerRemainingSec));
+        if (s <= 0) return compact ? "" : "Indefinite";
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = s % 60;
+        if (compact) {
+            if (hrs > 0) return mins > 0 ? (hrs + "h " + mins + "m") : (hrs + "h");
+            if (mins > 0) return mins + "m";
+            return secs + "s";
+        }
+        if (hrs > 0) return hrs + "h " + mins + "m " + secs + "s";
+        if (mins > 0) return mins + "m " + secs + "s";
+        return secs + "s";
+    }
 
     onAwakeActiveChanged: {
         scheduleSaveState();
         if (awakeActive) {
+            root.idleFadeActive = false;
             Quickshell.execDetached([root.script("power-action.sh"), "inhibit-start"]);
             if (isScreenOff) {
                 Quickshell.execDetached([root.script("power-action.sh"), "dpms-on"]);
                 isScreenOff = false;
             }
         } else {
+            root.awakeTimerDurationMin = 0;
+            root.awakeTimerEndMs = 0;
+            root.awakeTimerRemainingSec = 0;
+            root.awakePanelOpen = false;
             Quickshell.execDetached([root.script("power-action.sh"), "inhibit-stop"]);
         }
     }
@@ -290,6 +489,14 @@ Item {
                     }
                     if (typeof obj.secondaryFullBar === "boolean") root.secondaryFullBar = obj.secondaryFullBar;
                     if (typeof obj.showDebugButton === "boolean") root.showDebugButton = obj.showDebugButton;
+                    if (typeof obj.startupSplashEnabled === "boolean") {
+                        root.startupSplashEnabled = obj.startupSplashEnabled;
+                        if (!obj.startupSplashEnabled) {
+                            loginSplashCheckProc.running = false;
+                            loginSplashDelayTimer.stop();
+                            root.startupShellHidden = false;
+                        }
+                    }
                     if (typeof obj.musicAppsOnlyOnIsland === "boolean") root.musicAppsOnlyOnIsland = obj.musicAppsOnlyOnIsland;
                     if (typeof obj.announceMediaChanges === "boolean") root.announceMediaChanges = obj.announceMediaChanges;
                     if (obj.animationStyle === "relaxed" || obj.animationStyle === "snappy") root.animationStyle = obj.animationStyle;
@@ -337,6 +544,7 @@ Item {
                 glassExcludedApps: root.glassExcludedApps,
                 secondaryFullBar: root.secondaryFullBar,
                 showDebugButton: root.showDebugButton,
+                startupSplashEnabled: root.startupSplashEnabled,
                 musicAppsOnlyOnIsland: root.musicAppsOnlyOnIsland,
                 announceMediaChanges: root.announceMediaChanges,
                 animationStyle: root.animationStyle,
@@ -376,6 +584,7 @@ Item {
         root.glassExcludedApps = "virtualbox";
         root.secondaryFullBar = true;
         root.showDebugButton = false;
+        root.startupSplashEnabled = true;
         root.musicAppsOnlyOnIsland = true;
         root.announceMediaChanges = true;
         root.animationStyle = "relaxed";
@@ -430,6 +639,7 @@ Item {
         scheduleSaveState();
     }
     onShowDebugButtonChanged: scheduleSaveState()
+    onStartupSplashEnabledChanged: scheduleSaveState()
     onMusicAppsOnlyOnIslandChanged: scheduleSaveState()
     onAnnounceMediaChangesChanged: scheduleSaveState()
     onNotifTimeoutSecChanged: scheduleSaveState()
@@ -448,11 +658,52 @@ Item {
         ]);
     }
 
+    property bool startupShellHidden: true
+
+    Timer {
+        id: startupRevealFailsafe
+        interval: 15000
+        repeat: false
+        running: true
+        onTriggered: root.startupShellHidden = false
+    }
+
+    Process {
+        id: loginSplashCheckProc
+        command: ["sh", "-c",
+            "dir=\"${XDG_RUNTIME_DIR:-/tmp}\"; sig=\"${HYPRLAND_INSTANCE_SIGNATURE:-session}\"; marker=\"$dir/zaphshell-splash-$sig.done\"; if [ ! -f \"$marker\" ]; then touch \"$marker\"; i=0; while [ \"$i\" -lt 30 ]; do if command -v wpctl >/dev/null 2>&1; then sink_info=\"$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)\"; if printf '%s' \"$sink_info\" | grep -q 'PipeWire:Interface:Node' && ! printf '%s' \"$sink_info\" | grep -qi 'auto_null\\|Dummy'; then break; fi; else break; fi; sleep 0.2; i=$((i + 1)); done; echo play; else echo skip; fi"
+        ]
+        stdout: SplitParser {
+            onRead: data => {
+                const res = String(data || "").trim();
+                if (res === "play" && root.startupSplashEnabled) {
+                    loginSplashDelayTimer.restart();
+                } else if (res === "skip" || !root.startupSplashEnabled) {
+                    root.startupShellHidden = false;
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: loginSplashDelayTimer
+        interval: 900
+        repeat: false
+        onTriggered: {
+            if (!root.locked && root.startupSplashEnabled) {
+                root.triggerStartupPreview();
+            } else {
+                root.startupShellHidden = false;
+            }
+        }
+    }
+
     Component.onCompleted: {
         stateLoadProc.running = true;
         weatherService.fetch(false);
         kbLayoutInitProc.running = true;
         syncHyprlandWindowGaps();
+        loginSplashCheckProc.running = true;
     }
 
     // Live Weather State (Populated via scripts/weather.sh)
@@ -520,9 +771,11 @@ Item {
 
     // Weather State Debug Menu (Compact floating dropdown next to the notification test button)
     property bool weatherDebugOpen: false
+    property bool startupPreviewOpen: false
+    property int startupPreviewSeq: 0
     property real weatherDebugCenterX: 300
     readonly property real weatherDebugTargetWidth: 184
-    readonly property real weatherDebugTargetHeight: 336
+    readonly property real weatherDebugTargetHeight: 366
     property real weatherDebugWidth: 44
     property real weatherDebugHeight: 0
     property real smoothWeatherDebugHeight: weatherDebugOpen ? weatherDebugTargetHeight : 0
@@ -594,8 +847,17 @@ Item {
         if (ccActiveTab === 1) {
             return 268; // Compact landscape Media view
         } else {
-            if (networkExtended || bluetoothExtended || audioExtended) {
+            if (networkExtended) {
+                return 450;
+            }
+            if (audioExtended) {
+                return 470;
+            }
+            if (bluetoothExtended) {
                 return 440;
+            }
+            if (awakeExtended) {
+                return 314;
             }
             // Compact landscape Quick Settings view
             return Theme.ccCardHeight;
@@ -804,6 +1066,16 @@ Item {
 
     // Live 5-band PipeWire/Pulse audio spectrum levels for the Dynamic Island visualizer (0.0 .. 1.0)
     readonly property bool isAnyMediaPlaying: playingIslandPlayer !== null
+    readonly property bool isAnyMprisPlaying: {
+        const list = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
+        for (let i = 0; i < list.length; ++i) {
+            const p = list[i];
+            if (p && p.playbackState === MprisPlaybackState.Playing) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     property real waveB0: 0.0
     property real waveB1: 0.0
@@ -1299,6 +1571,7 @@ Item {
         if (lockVisualOpen) return "lock";
         if (powerOsdOpen) return "power";
         if (launcherOpen) return "launcher";
+        if (emojiPickerOpen) return "emoji";
         if (clipboardOpen) return "clipboard";
         if (settingsOpen) return "settings";
         if (cheatSheetOpen) return "cheatSheet";
@@ -1311,6 +1584,7 @@ Item {
     }
 
     readonly property bool isFloatingModalMode: centerIslandMode === "launcher"
+        || centerIslandMode === "emoji"
         || centerIslandMode === "clipboard"
         || centerIslandMode === "settings"
         || centerIslandMode === "cheatSheet"
@@ -1364,8 +1638,8 @@ Item {
         return (entry && entry[kind] !== undefined) ? entry[kind] : fallbackVal;
     }
 
-    readonly property bool anyDismissiblePanelOpen: sysMenuOpen || weatherOpen || calendarOpen || weatherDebugOpen || notifCenterOpen
-        || trayMenuOpen || controlCenterOpen || launcherOpen || clipboardOpen
+    readonly property bool anyDismissiblePanelOpen: sysMenuOpen || weatherOpen || calendarOpen || audioPanelOpen || networkPanelOpen || awakePanelOpen || weatherDebugOpen || notifCenterOpen
+        || trayMenuOpen || controlCenterOpen || launcherOpen || emojiPickerOpen || clipboardOpen
         || settingsOpen || cheatSheetOpen || powerOsdOpen
 
     function hasAnyPanelOpen() {
@@ -1394,16 +1668,22 @@ Item {
         root.sysMenuOpen = false;
         root.weatherOpen = false;
         root.calendarOpen = false;
+        root.audioPanelOpen = false;
+        root.networkPanelOpen = false;
+        root.awakePanelOpen = false;
         root.weatherDebugOpen = false;
         root.notifCenterOpen = false;
         root.trayMenuOpen = false;
         root.controlCenterOpen = false;
         root.launcherOpen = false;
+        root.emojiPickerOpen = false;
         root.clipboardOpen = false;
         root.settingsOpen = false;
         root.cheatSheetOpen = false;
         root.powerOsdOpen = false;
+        root.volumeOsdOpen = false;
         root.mediaToastOpen = false;
+        root.overviewOpen = false;
 
         root.activeMonitorName = name;
         const geom = root.monitorGeometries[name];
@@ -1489,6 +1769,30 @@ Item {
         return (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id > 0) ? Number(Hyprland.focusedWorkspace.id) : 1;
     }
 
+    // Returns true when a true-fullscreen window (mode >= 2, which covers WlrLayer.Top) is active on this screen
+    function hasFullscreenOnScreen(screenObj) {
+        const _rev = root.desktopLayoutRev;
+        if (!Hyprland.toplevels || !Hyprland.toplevels.values) return false;
+        const wsId = activeWorkspaceIdForScreen(screenObj);
+        const mon = findHyprMonitorForScreen(screenObj);
+        const monId = (mon && mon.id !== undefined) ? Number(mon.id) : -1;
+        const tops = Hyprland.toplevels.values;
+        for (let i = 0; i < tops.length; ++i) {
+            const top = tops[i];
+            if (!top || !top.lastIpcObject) continue;
+            const ipc = top.lastIpcObject;
+            if (ipc.hidden) continue;
+            if (monId >= 0 && ipc.monitor !== undefined && Number(ipc.monitor) !== monId) continue;
+            const tWsId = (ipc.workspace && ipc.workspace.id !== undefined) ? Number(ipc.workspace.id) : -1;
+            if (tWsId === wsId && Number(ipc.fullscreen || 0) >= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    readonly property bool activeMonitorFullscreen: hasFullscreenOnScreen({ name: root.activeMonitorName })
+
     function topWindowForScreen(screenObj) {
         const _rev = root.desktopLayoutRev;
         if (!Hyprland.toplevels || !Hyprland.toplevels.values) return null;
@@ -1554,10 +1858,28 @@ Item {
         }
     }
 
+    property var closedWindowAddrs: ({})
+    function normalizeHyprAddr(rawAddr) {
+        return String(rawAddr || "").trim().toLowerCase().replace(/^0x/, "");
+    }
+    function markWindowClosed(rawAddr) {
+        const key = normalizeHyprAddr(rawAddr);
+        if (key.length === 0) return;
+        const now = Date.now();
+        const next = {};
+        const prev = root.closedWindowAddrs || {};
+        for (const k in prev) {
+            if (now - prev[k] < 10000) next[k] = prev[k];
+        }
+        next[key] = now;
+        root.closedWindowAddrs = next;
+    }
+
     function desktopWindowsForScreen(screenObj) {
         const _rev = root.desktopLayoutRev;
         const _fw = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
         const _at = Hyprland.activeToplevel;
+        const closedMap = root.closedWindowAddrs || {};
         if (!Hyprland.toplevels || !Hyprland.toplevels.values) return [];
         const mon = findHyprMonitorForScreen(screenObj);
         const fMon = Hyprland.focusedMonitor;
@@ -1580,6 +1902,8 @@ Item {
             if (!top || !top.wayland || !top.lastIpcObject) continue;
             const ipc = top.lastIpcObject;
             if (ipc.hidden) continue;
+            const normAddr = ipc.address ? normalizeHyprAddr(ipc.address) : "";
+            if (normAddr.length > 0 && closedMap[normAddr]) continue;
             if (monId >= 0 && ipc.monitor !== undefined && Number(ipc.monitor) !== monId) continue;
 
             const wObj = ipc.workspace;
@@ -1660,7 +1984,10 @@ Item {
                     root.kbSwitchSeq++;
                     root.triggerKeyboardOsd();
                 }
-            } else if (n === "openwindow" || n === "closewindow" || n === "movewindow" || n === "movewindowv2"
+            } else if (n === "closewindow") {
+                if (event && event.data) root.markWindowClosed(event.data);
+                root.scheduleDesktopRefresh(5);
+            } else if (n === "openwindow" || n === "movewindow" || n === "movewindowv2"
                 || n === "resizewindow" || n === "activewindow" || n === "activewindowv2"
                 || n === "workspace" || n === "workspacev2" || n === "focusedmon"
                 || n === "activespecial" || n === "changefloatingmode" || n === "fullscreen" || n === "pin"
@@ -1695,8 +2022,8 @@ Item {
 
     function modalDestWidth(mode) {
         let baseW = 520;
-        if (mode === "launcher" || mode === "clipboard") baseW = Theme.launcherCardWidth;
-        else if (mode === "settings") baseW = 740;
+        if (mode === "launcher" || mode === "clipboard" || mode === "emoji") baseW = Theme.launcherCardWidth;
+        else if (mode === "settings") baseW = 920;
         else if (mode === "cheatSheet") baseW = 920;
         return Math.min(baseW, Math.max(240, mainScreenWidth - 48));
     }
@@ -1704,14 +2031,14 @@ Item {
     function modalDestHeight(mode) {
         let baseH = 470;
         if (mode === "launcher") baseH = Theme.launcherMaxHeight;
-        else if (mode === "clipboard") baseH = Theme.launcherCardHeight;
-        else if (mode === "settings") baseH = 760;
+        else if (mode === "clipboard" || mode === "emoji") baseH = Theme.launcherCardHeight;
+        else if (mode === "settings") baseH = 740;
         else if (mode === "cheatSheet") baseH = 760;
         return Math.min(baseH, Math.max(200, mainScreenHeight - Theme.barBottomY - 48));
     }
 
     function modalDestY(mode) {
-        if (mode === "launcher" || mode === "clipboard") return Theme.barTopGap;
+        if (mode === "launcher" || mode === "clipboard" || mode === "emoji") return Theme.barTopGap;
         const h = modalDestHeight(mode);
         return Math.max(Theme.barBottomY + 18, Math.round((mainScreenHeight - h) / 2));
     }
@@ -1721,6 +2048,7 @@ Item {
             case "lock": return mainScreenWidth;
             case "power": return targetPowerIslandWidth;
             case "launcher":
+            case "emoji":
             case "clipboard":
             case "settings":
             case "cheatSheet": return modalDestWidth(centerIslandMode);
@@ -1739,6 +2067,7 @@ Item {
             case "lock": return mainScreenHeight;
             case "power": return targetPowerIslandHeight;
             case "launcher":
+            case "emoji":
             case "clipboard":
             case "settings":
             case "cheatSheet": return modalDestHeight(centerIslandMode);
@@ -1763,9 +2092,10 @@ Item {
             case "ccMedia":
             case "ccQuick": return 42;
             case "launcher":
+            case "emoji":
             case "clipboard": return Theme.radiusLarge;
             case "settings":
-            case "cheatSheet": return 22;
+            case "cheatSheet": return 32;
             case "mediaToast": return 41;
             case "notif": return 38;
             case "volume": return 26;
@@ -1780,7 +2110,23 @@ Item {
     property real smoothCenterIslandWidth: targetCenterIslandWidth
     property real smoothCenterIslandHeight: targetCenterIslandHeight
     property real rawCenterIslandRadius: Theme.barRadius
-    readonly property real centerIslandRadius: Math.min(rawCenterIslandRadius, centerIslandHeight / 2)
+    readonly property real lockMorphProgress: (mainScreenHeight > Theme.barHeight + 1)
+        ? Math.max(0.0, Math.min(1.0, (centerIslandHeight - Theme.barHeight) / (mainScreenHeight - Theme.barHeight)))
+        : 0.0
+    readonly property bool isLockRadiusMorph: centerIslandMode === "lock"
+        || (_prevIslandMode === "lock" && centerIslandHeight > Theme.barHeight + 2)
+    readonly property real centerIslandRadius: {
+        if (isLockRadiusMorph) {
+            const p = lockMorphProgress;
+            const tIn = Math.max(0.0, Math.min(1.0, p / 0.25));
+            const sIn = tIn * tIn * (3.0 - 2.0 * tIn);
+            const baseR = Theme.barRadius + (Theme.panelRadius - Theme.barRadius) * sIn;
+            const tOut = Math.max(0.0, Math.min(1.0, (p - 0.88) / 0.12));
+            const sOut = tOut * tOut * (3.0 - 2.0 * tOut);
+            return Math.max(0, Math.min(centerIslandHeight / 2, baseR * (1.0 - sOut)));
+        }
+        return Math.min(rawCenterIslandRadius, centerIslandHeight / 2);
+    }
     property bool centerIslandOverlayMorph: false
     property bool isModalMorphing: false
     property bool islandMorphRestarting: false
@@ -2162,11 +2508,14 @@ Item {
     onTargetCenterIslandYChanged: triggerCenterIslandMorph()
     onTargetCenterIslandRadiusChanged: rawCenterIslandRadius = targetCenterIslandRadius
 
-    // 3. Right Island (Tray + Weather + Battery + Clock + Bell -> morphs into Notification Center / Weather / Calendar with universal Dynamic Island curves)
+    // 3. Right Island (Tray + Awake + Network + Audio + Weather + Battery + Clock + Bell -> morphs into Notification Center / Weather / Calendar / Audio / Network / Awake)
     readonly property string rightIslandMode: {
         if (notifCenterOpen) return "notifCenter";
         if (weatherOpen) return "weather";
         if (calendarOpen) return "calendar";
+        if (audioPanelOpen) return "audio";
+        if (networkPanelOpen) return "network";
+        if (awakePanelOpen) return "awake";
         return "collapsed";
     }
     property string rightIslandOwner: "none"
@@ -2181,11 +2530,22 @@ Item {
     readonly property real targetWeatherWidth: Math.max(Theme.weatherCardWidth, rightIslandBaseWidth + 16)
     readonly property real targetCalendarWidth: Math.max(304, rightIslandBaseWidth + 16)
     readonly property real calendarHeight: 280
+    readonly property real targetAudioPanelWidth: Math.max(366, rightIslandBaseWidth + 16)
+    property real audioPanelContentHeight: 376
+    readonly property real targetAudioPanelHeight: Math.max(250, Math.min(480, audioPanelContentHeight))
+    readonly property real targetNetworkPanelWidth: Math.max(366, rightIslandBaseWidth + 16)
+    property real networkPanelContentHeight: 300
+    readonly property real targetNetworkPanelHeight: Math.max(196, Math.min(436, networkPanelContentHeight))
+    readonly property real targetAwakePanelWidth: Math.max(310, rightIslandBaseWidth + 16)
+    readonly property real targetAwakePanelHeight: 216
 
     readonly property real targetRightIslandWidth: {
         if (rightIslandMode === "notifCenter") return targetNotifCenterWidth;
         if (rightIslandMode === "weather") return targetWeatherWidth;
         if (rightIslandMode === "calendar") return targetCalendarWidth;
+        if (rightIslandMode === "audio") return targetAudioPanelWidth;
+        if (rightIslandMode === "network") return targetNetworkPanelWidth;
+        if (rightIslandMode === "awake") return targetAwakePanelWidth;
         return rightIslandBaseWidth;
     }
 
@@ -2193,6 +2553,9 @@ Item {
         if (rightIslandMode === "notifCenter") return Theme.barHeight + targetNotifCenterHeight;
         if (rightIslandMode === "weather") return Theme.barHeight + Theme.weatherMaxHeight;
         if (rightIslandMode === "calendar") return Theme.barHeight + calendarHeight;
+        if (rightIslandMode === "audio") return Theme.barHeight + targetAudioPanelHeight;
+        if (rightIslandMode === "network") return Theme.barHeight + targetNetworkPanelHeight;
+        if (rightIslandMode === "awake") return Theme.barHeight + targetAwakePanelHeight;
         return Theme.barHeight;
     }
 
@@ -2245,6 +2608,8 @@ Item {
         }
     }
 
+    readonly property int rightPanelAdaptDur: animDur(350, 250)
+
     function triggerRightIslandMorph() {
         const curW = root.rightIslandWidth;
         const curH = root.rightIslandHeight;
@@ -2268,7 +2633,7 @@ Item {
         if (isPureCollapsedResize || isAlreadyOpenSwitchOrAdapt) {
             rightW1Anim.easing.type = root.animPrimaryEase;
             rightH1Anim.easing.type = root.animPrimaryEase;
-            const dur = isPureCollapsedResize ? root.animDur(320, 220) : root.animDur(350, 250);
+            const dur = isPureCollapsedResize ? root.animDur(320, 220) : root.rightPanelAdaptDur;
             root.rightW1 = dstW; root.rightW1Dur = dur;
             root.rightW2 = dstW; root.rightW2Dur = 0;
             root.rightH1 = dstH; root.rightH1Dur = dur;
@@ -2323,8 +2688,25 @@ Item {
         easing.type: root.animPrimaryEase
     }
 
+    function dismissRawNotif(item) {
+        if (!item || !item.rawNotif) return;
+        try {
+            if (typeof item.rawNotif.dismiss === "function") {
+                item.rawNotif.dismiss();
+            }
+        } catch (e) {}
+    }
+
+    function clearHistoryModelNow() {
+        for (let i = 0; i < notifHistoryModel.count; i++) {
+            dismissRawNotif(notifHistoryModel.get(i));
+        }
+        notifHistoryModel.clear();
+    }
+
     function dismissFromHistory(idx) {
         if (idx >= 0 && idx < notifHistoryModel.count) {
+            dismissRawNotif(notifHistoryModel.get(idx));
             notifHistoryModel.remove(idx);
         }
     }
@@ -2337,7 +2719,7 @@ Item {
         repeat: false
         interval: 320
         onTriggered: {
-            notifHistoryModel.clear();
+            clearHistoryModelNow();
             root.isClearingHistory = false;
         }
     }
@@ -2347,7 +2729,7 @@ Item {
         const total = notifHistoryModel.count;
         if (total <= 0) return;
         if (!root.notifCenterOpen) {
-            notifHistoryModel.clear();
+            clearHistoryModelNow();
             return;
         }
         root.isClearingHistory = true;
@@ -2404,6 +2786,7 @@ Item {
         const item = notifHistoryModel.get(idx);
         focusAppItem(item);
         dismissFromHistory(idx);
+        root.notifCenterOpen = false;
         root.controlCenterOpen = false;
     }
 
@@ -2888,8 +3271,21 @@ Item {
         }
     }
 
+    onAudioPanelContentHeightChanged: {
+        if (audioPanelOpen) {
+            triggerRightIslandMorph();
+        }
+    }
+
+    onNetworkPanelContentHeightChanged: {
+        if (networkPanelOpen) {
+            triggerRightIslandMorph();
+        }
+    }
+
     onLauncherOpenChanged: {
         if (launcherOpen) {
+            emojiPickerOpen = false;
             clipboardOpen = false;
             settingsOpen = false;
             cheatSheetOpen = false;
@@ -2898,15 +3294,41 @@ Item {
             sysMenuOpen = false;
             weatherOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
             powerOsdOpen = false;
             volumeOsdOpen = false;
+            overviewOpen = false;
+        }
+    }
+
+    onEmojiPickerOpenChanged: {
+        if (emojiPickerOpen) {
+            launcherOpen = false;
+            clipboardOpen = false;
+            settingsOpen = false;
+            cheatSheetOpen = false;
+            controlCenterOpen = false;
+            notifCenterOpen = false;
+            sysMenuOpen = false;
+            weatherOpen = false;
+            calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
+            trayMenuOpen = false;
+            powerOsdOpen = false;
+            volumeOsdOpen = false;
+            overviewOpen = false;
         }
     }
 
     onSettingsOpenChanged: {
         if (settingsOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             clipboardOpen = false;
             cheatSheetOpen = false;
             controlCenterOpen = false;
@@ -2914,14 +3336,19 @@ Item {
             sysMenuOpen = false;
             weatherOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
             powerOsdOpen = false;
+            overviewOpen = false;
         }
     }
 
     onCheatSheetOpenChanged: {
         if (cheatSheetOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             clipboardOpen = false;
             settingsOpen = false;
             controlCenterOpen = false;
@@ -2929,14 +3356,19 @@ Item {
             sysMenuOpen = false;
             weatherOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
             powerOsdOpen = false;
+            overviewOpen = false;
         }
     }
 
     onControlCenterOpenChanged: {
         if (controlCenterOpen) {
             root.launcherOpen = false;
+            root.emojiPickerOpen = false;
             root.clipboardOpen = false;
             root.settingsOpen = false;
             root.cheatSheetOpen = false;
@@ -2947,8 +3379,12 @@ Item {
             root.notifOpen = false;
             root.weatherOpen = false;
             root.calendarOpen = false;
+            root.audioPanelOpen = false;
+            root.networkPanelOpen = false;
+            root.awakePanelOpen = false;
             root.sysMenuOpen = false;
             root.trayMenuOpen = false;
+            root.overviewOpen = false;
             ccCloseAnim.stop();
             ccOpenAnim.restart();
         } else {
@@ -2956,6 +3392,7 @@ Item {
             root.networkExtended = false;
             root.bluetoothExtended = false;
             root.audioExtended = false;
+            root.awakeExtended = false;
             ccOpenAnim.stop();
             ccCloseHeightAnim.from = ccHeight;
             ccCloseWidthAnim.from = ccWidth;
@@ -2977,11 +3414,81 @@ Item {
             root.controlCenterOpen = false;
             root.weatherOpen = false;
             root.calendarOpen = false;
+            root.audioPanelOpen = false;
+            root.networkPanelOpen = false;
+            root.awakePanelOpen = false;
             root.sysMenuOpen = false;
             root.trayMenuOpen = false;
             root.launcherOpen = false;
+            root.emojiPickerOpen = false;
             root.settingsOpen = false;
             root.cheatSheetOpen = false;
+            root.overviewOpen = false;
+        }
+        triggerRightIslandMorph();
+    }
+
+    onAudioPanelOpenChanged: {
+        if (audioPanelOpen) {
+            root.rightIslandOwner = "audio";
+            root.launcherOpen = false;
+            root.emojiPickerOpen = false;
+            root.clipboardOpen = false;
+            root.controlCenterOpen = false;
+            root.notifCenterOpen = false;
+            root.weatherOpen = false;
+            root.calendarOpen = false;
+            root.networkPanelOpen = false;
+            root.awakePanelOpen = false;
+            root.sysMenuOpen = false;
+            root.trayMenuOpen = false;
+            root.settingsOpen = false;
+            root.cheatSheetOpen = false;
+            root.volumeOsdOpen = false;
+            root.overviewOpen = false;
+        }
+        triggerRightIslandMorph();
+    }
+
+    onNetworkPanelOpenChanged: {
+        if (networkPanelOpen) {
+            root.rightIslandOwner = "network";
+            root.launcherOpen = false;
+            root.emojiPickerOpen = false;
+            root.clipboardOpen = false;
+            root.controlCenterOpen = false;
+            root.notifCenterOpen = false;
+            root.weatherOpen = false;
+            root.calendarOpen = false;
+            root.audioPanelOpen = false;
+            root.awakePanelOpen = false;
+            root.sysMenuOpen = false;
+            root.trayMenuOpen = false;
+            root.settingsOpen = false;
+            root.cheatSheetOpen = false;
+            root.overviewOpen = false;
+        }
+        triggerRightIslandMorph();
+    }
+
+    onAwakePanelOpenChanged: {
+        if (awakePanelOpen) {
+            root.rightIslandOwner = "awake";
+            root.launcherOpen = false;
+            root.emojiPickerOpen = false;
+            root.clipboardOpen = false;
+            root.controlCenterOpen = false;
+            root.notifCenterOpen = false;
+            root.weatherOpen = false;
+            root.calendarOpen = false;
+            root.audioPanelOpen = false;
+            root.networkPanelOpen = false;
+            root.sysMenuOpen = false;
+            root.trayMenuOpen = false;
+            root.settingsOpen = false;
+            root.cheatSheetOpen = false;
+            root.volumeOsdOpen = false;
+            root.overviewOpen = false;
         }
         triggerRightIslandMorph();
     }
@@ -3016,11 +3523,16 @@ Item {
     onSysMenuOpenChanged: {
         if (sysMenuOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             weatherOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
+            overviewOpen = false;
         }
         triggerLeftIslandMorph();
     }
@@ -3029,11 +3541,16 @@ Item {
         if (weatherOpen) {
             root.rightIslandOwner = "weather";
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             sysMenuOpen = false;
             trayMenuOpen = false;
+            overviewOpen = false;
         }
         triggerRightIslandMorph();
     }
@@ -3042,13 +3559,18 @@ Item {
         if (calendarOpen) {
             root.rightIslandOwner = "calendar";
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             weatherOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             sysMenuOpen = false;
             trayMenuOpen = false;
             settingsOpen = false;
             cheatSheetOpen = false;
+            overviewOpen = false;
         }
         triggerRightIslandMorph();
     }
@@ -3056,15 +3578,20 @@ Item {
     onTrayMenuOpenChanged: {
         if (trayMenuOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             sysMenuOpen = false;
             weatherOpen = false;
             calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             settingsOpen = false;
             cheatSheetOpen = false;
             powerOsdOpen = false;
             clipboardOpen = false;
+            overviewOpen = false;
             if (root.trayIslandHeight <= 1) {
                 root.trayIslandWidth = root.trayCollapsedWidth;
                 root.trayIslandHeight = 0;
@@ -3076,6 +3603,7 @@ Item {
     onPowerOsdOpenChanged: {
         if (powerOsdOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             notifOpen = false;
@@ -3083,10 +3611,15 @@ Item {
             volumeOsdOpen = false;
             sysMenuOpen = false;
             weatherOpen = false;
+            calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
             settingsOpen = false;
             cheatSheetOpen = false;
             clipboardOpen = false;
+            overviewOpen = false;
             powerOsdCloseAnim.stop();
             powerOsdOpenAnim.restart();
         } else {
@@ -3099,15 +3632,21 @@ Item {
     onClipboardOpenChanged: {
         if (clipboardOpen) {
             launcherOpen = false;
+            emojiPickerOpen = false;
             controlCenterOpen = false;
             notifCenterOpen = false;
             volumeOsdOpen = false;
             sysMenuOpen = false;
             weatherOpen = false;
+            calendarOpen = false;
+            audioPanelOpen = false;
+            networkPanelOpen = false;
+            awakePanelOpen = false;
             trayMenuOpen = false;
             settingsOpen = false;
             cheatSheetOpen = false;
             powerOsdOpen = false;
+            overviewOpen = false;
         }
     }
 
@@ -3115,35 +3654,56 @@ Item {
         if (root.locked) return;
         if (!powerOsdOpen) activateFocusedMonitorIfIdle();
         powerOsdOpen = !powerOsdOpen;
-        if (powerOsdOpen) {
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            volumeOsdOpen = false;
-            sysMenuOpen = false;
-            weatherOpen = false;
-            trayMenuOpen = false;
-            clipboardOpen = false;
-            launcherOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleClipboard() {
         if (root.locked) return;
         if (!clipboardOpen) activateFocusedMonitorIfIdle();
         clipboardOpen = !clipboardOpen;
-        if (clipboardOpen) {
-            launcherOpen = false;
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            powerOsdOpen = false;
-            volumeOsdOpen = false;
-            sysMenuOpen = false;
-            weatherOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
+    }
+
+    function toggleEmojiPicker() {
+        if (root.locked) return;
+        if (!emojiPickerOpen) activateFocusedMonitorIfIdle();
+        emojiPickerOpen = !emojiPickerOpen;
+    }
+
+    function toggleAudioPanel() {
+        if (root.locked) return;
+        if (!audioPanelOpen) activateFocusedMonitorIfIdle();
+        audioPanelOpen = !audioPanelOpen;
+    }
+
+    function toggleNetworkPanel() {
+        if (root.locked) return;
+        if (!networkPanelOpen) activateFocusedMonitorIfIdle();
+        networkPanelOpen = !networkPanelOpen;
+    }
+
+    function toggleOverview() {
+        if (root.locked) return;
+        if (overviewOpen) {
+            overviewOpen = false;
+        } else {
+            closeAll();
+            activateFocusedMonitorIfIdle();
+            scheduleDesktopRefresh(6);
+            overviewOpen = true;
+        }
+    }
+
+    function cycleOverview(dir) {
+        if (root.locked) return;
+        if (!overviewOpen) {
+            closeAll();
+            activateFocusedMonitorIfIdle();
+            scheduleDesktopRefresh(6);
+            overviewCycleDir = dir >= 0 ? 1 : -1;
+            overviewOpen = true;
+            overviewCycleSeq++;
+        } else {
+            overviewCycleDir = dir >= 0 ? 1 : -1;
+            overviewCycleSeq++;
         }
     }
 
@@ -3151,47 +3711,18 @@ Item {
         if (root.locked) return;
         if (!sysMenuOpen) activateFocusedMonitorIfIdle();
         sysMenuOpen = !sysMenuOpen;
-        if (sysMenuOpen) {
-            launcherOpen = false;
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            weatherOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleWeather() {
         if (root.locked) return;
         if (!weatherOpen) activateFocusedMonitorIfIdle();
         weatherOpen = !weatherOpen;
-        if (weatherOpen) {
-            sysMenuOpen = false;
-            launcherOpen = false;
-            controlCenterOpen = false;
-            notifCenterOpen = false;
-            calendarOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleCalendar() {
         if (root.locked) return;
         if (!calendarOpen) activateFocusedMonitorIfIdle();
         calendarOpen = !calendarOpen;
-        if (calendarOpen) {
-            sysMenuOpen = false;
-            launcherOpen = false;
-            controlCenterOpen = false;
-            notifCenterOpen = false;
-            weatherOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     property bool cheatSheetOpen: false
@@ -3200,76 +3731,37 @@ Item {
         if (root.locked) return;
         if (!cheatSheetOpen) activateFocusedMonitorIfIdle();
         cheatSheetOpen = !cheatSheetOpen;
-        if (cheatSheetOpen) {
-            sysMenuOpen = false;
-            weatherOpen = false;
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            launcherOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-        }
+    }
+
+    function openSettingsTab(tabIdx) {
+        if (root.locked) return;
+        activateFocusedMonitorIfIdle();
+        settingsTab = tabIdx;
+        settingsOpen = true;
     }
 
     function toggleSettings() {
         if (root.locked) return;
         if (!settingsOpen) activateFocusedMonitorIfIdle();
         settingsOpen = !settingsOpen;
-        if (settingsOpen) {
-            sysMenuOpen = false;
-            weatherOpen = false;
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            launcherOpen = false;
-            trayMenuOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleLauncher() {
         if (root.locked) return;
         if (!launcherOpen) activateFocusedMonitorIfIdle();
         launcherOpen = !launcherOpen;
-        if (launcherOpen) {
-            sysMenuOpen = false;
-            weatherOpen = false;
-            controlCenterOpen = false;
-        notifCenterOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleControlCenter() {
         if (root.locked) return;
         if (!controlCenterOpen) activateFocusedMonitorIfIdle();
         controlCenterOpen = !controlCenterOpen;
-        if (controlCenterOpen) {
-            notifCenterOpen = false;
-            sysMenuOpen = false;
-            weatherOpen = false;
-            launcherOpen = false;
-            volumeOsdOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     function toggleNotifCenter() {
         if (root.locked) return;
         if (!notifCenterOpen) activateFocusedMonitorIfIdle();
         notifCenterOpen = !notifCenterOpen;
-        if (notifCenterOpen) {
-            controlCenterOpen = false;
-            sysMenuOpen = false;
-            weatherOpen = false;
-            launcherOpen = false;
-            trayMenuOpen = false;
-            settingsOpen = false;
-            cheatSheetOpen = false;
-        }
     }
 
     Timer {
@@ -3283,7 +3775,7 @@ Item {
 
     function triggerKeyboardOsd() {
         if (root.locked) return;
-        if (!controlCenterOpen && !powerOsdOpen && !launcherOpen && !clipboardOpen && !settingsOpen && !cheatSheetOpen) {
+        if (!controlCenterOpen && !powerOsdOpen && !launcherOpen && !emojiPickerOpen && !clipboardOpen && !settingsOpen && !cheatSheetOpen && !overviewOpen) {
             activateFocusedMonitorIfIdle();
             mediaToastOpen = false;
             volumeOsdOpen = false;
@@ -3298,7 +3790,8 @@ Item {
     }
 
     function triggerVolumeOsd() {
-        if (!controlCenterOpen && !powerOsdOpen && !sysMenuOpen && !weatherOpen && !trayMenuOpen) {
+        if (!controlCenterOpen && !powerOsdOpen && !sysMenuOpen && !weatherOpen && !audioPanelOpen && !networkPanelOpen && !awakePanelOpen && !trayMenuOpen && !launcherOpen && !emojiPickerOpen && !clipboardOpen && !overviewOpen) {
+            activateFocusedMonitorIfIdle();
             kbOsdOpen = false;
             volumeOsdOpen = true;
             volumeHideTimer.restart();
@@ -3324,12 +3817,25 @@ Item {
         Quickshell.execDetached(["notify-send", "-a", "Discord", "-i", "discord", "Lorem Ipsum", "Lorem ipsum dolor sit amet, consectetur adipiscing elit."]);
     }
 
+    function triggerStartupPreview() {
+        weatherDebugOpen = false;
+        closeAll();
+        startupShellHidden = true;
+        startupRevealFailsafe.restart();
+        startupPreviewOpen = true;
+        startupPreviewSeq++;
+    }
+
     function closeAll() {
         sysMenuOpen = false;
         weatherOpen = false;
         calendarOpen = false;
+        audioPanelOpen = false;
+        networkPanelOpen = false;
+        awakePanelOpen = false;
         trayMenuOpen = false;
         launcherOpen = false;
+        emojiPickerOpen = false;
         controlCenterOpen = false;
         notifCenterOpen = false;
         volumeOsdOpen = false;
@@ -3341,12 +3847,16 @@ Item {
         networkExtended = false;
         bluetoothExtended = false;
         audioExtended = false;
+        awakeExtended = false;
         settingsOpen = false;
         cheatSheetOpen = false;
+        overviewOpen = false;
     }
 
     function lockScreen() {
         closeAll();
+        activateFocusedMonitorIfIdle();
+        root.idleFadeActive = false;
         root.locked = true;
         root.lockVisualOpen = true;
     }
@@ -3354,6 +3864,8 @@ Item {
     function unlockScreen() {
         root.locked = false;
         root.lockVisualOpen = false;
+        root.idleFadeActive = false;
+        root.isScreenOff = false;
     }
 
     VolumeMonitor {

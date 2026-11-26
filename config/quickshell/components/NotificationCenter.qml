@@ -25,7 +25,12 @@ PanelWindow {
     readonly property real h: Math.max(0, ShellState.rightIslandHeight - Theme.barHeight)
     readonly property real targetW: ShellState.targetNotifCenterWidth
     readonly property real targetH: Math.max(1, ShellState.targetNotifCenterHeight)
-    readonly property real smoothHRatio: Math.min(1.0, Math.max(0.0, (ShellState.smoothRightIslandHeight - Theme.barHeight) / Math.max(1, targetH)))
+    property real animTargetH: targetH
+    Behavior on animTargetH {
+        enabled: root.h > 2 && ShellState.notifCenterOpen
+        NumberAnimation { duration: ShellState.rightPanelAdaptDur; easing.type: ShellState.animPrimaryEase }
+    }
+    readonly property real smoothHRatio: Math.min(1.0, Math.max(0.0, (ShellState.smoothRightIslandHeight - Theme.barHeight) / Math.max(1, root.animTargetH)))
     readonly property real rightOffset: Theme.barMarginX
     readonly property bool isActiveRight: ShellState.notifCenterOpen || ShellState.rightIslandOwner === "notifCenter"
 
@@ -96,9 +101,10 @@ PanelWindow {
             readonly property real scaleX: ShellState.rightIslandWidth / Math.max(1, root.targetW)
             readonly property real scaleY: (0.72 + 0.28 * root.smoothHRatio) * ShellState.rightIslandDeformScaleY
             width: root.targetW
-            height: root.targetH
+            height: root.animTargetH
             anchors.top: parent.top
             anchors.right: parent.right
+            opacity: Math.min(1.0, Math.max(0.0, root.smoothHRatio * 1.35))
 
             transform: Scale {
                 origin.x: root.targetW
@@ -109,10 +115,10 @@ PanelWindow {
 
             Item {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
                 anchors.topMargin: 12
-                anchors.bottomMargin: 16
+                anchors.bottomMargin: 14
 
                 AlertsTab {
                     activeTab: 2
@@ -122,7 +128,7 @@ PanelWindow {
                     screenHeight: ShellState.mainScreenHeight
                     panelScaleX: ncScaled.scaleX
                     panelScaleY: ncScaled.scaleY
-                    liquidCardBaseX: (ShellState.mainScreenWidth - root.rightOffset) - (root.targetW - 16) * ncScaled.scaleX
+                    liquidCardBaseX: (ShellState.mainScreenWidth - root.rightOffset) - (root.targetW - 14) * ncScaled.scaleX
                     liquidCardBaseY: Theme.barBottomY + 54 * ncScaled.scaleY
                 }
             }

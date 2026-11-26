@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Hyprland
 import ".."
@@ -15,9 +16,9 @@ Rectangle {
         const known = {
             "magic": { name: "magic", label: "Special", icon: "󰵉", color: Theme.accent },
             "special": { name: "magic", label: "Special", icon: "󰵉", color: Theme.accent },
-            "sysmon": { name: "sysmon", label: "Sysmon", icon: "󰍛", color: "#68d391" },
-            "music": { name: "music", label: "Music", icon: "󰝚", color: "#63b3ed" },
-            "comm": { name: "comm", label: "Comm", icon: "󰭹", color: "#f6ad55" }
+            "sysmon": { name: "sysmon", label: "Sysmon", icon: "󰍛", color: Theme.accent },
+            "music": { name: "music", label: "Music", icon: "󰝚", color: Theme.accent },
+            "comm": { name: "comm", label: "Comm", icon: "󰭹", color: Theme.accent }
         };
 
         const added = {};
@@ -142,9 +143,9 @@ Rectangle {
                     onlyWhenHighlighted: true
                 }
 
-                scale: badgeMouse.pressed ? 0.88 : (badgeMouse.containsMouse ? 1.08 : 1.0)
-                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 130 } }
+                scale: badgeMouse.pressed ? 0.92 : (badgeMouse.containsMouse ? 1.05 : 1.0)
+                Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                 Text {
                     anchors.centerIn: parent
@@ -152,6 +153,13 @@ Rectangle {
                     font.family: Theme.iconFont
                     font.pixelSize: 13
                     color: (badge.modelData.isOpen || badgeMouse.containsMouse) ? Theme.text : Theme.subtext
+                    layer.enabled: ShellState.liquidGlassEnabled
+                    layer.effect: DropShadow {
+                        verticalOffset: 1
+                        radius: 4
+                        samples: 9
+                        color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                    }
                 }
 
                 MouseArea {

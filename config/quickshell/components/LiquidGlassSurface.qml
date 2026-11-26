@@ -28,7 +28,7 @@ Item {
     property color restRim: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.85) : Qt.rgba(1.0, 1.0, 1.0, 0.72)
     property color hoverRim: Qt.rgba(1.0, 1.0, 1.0, 0.90)
 
-    readonly property bool isLiquidActive: ShellState.liquidGlassEnabled && root.captureSource !== null && root.hostReady && (!root.onlyWhenHighlighted || root.active || root.hovered)
+    readonly property bool isLiquidActive: ShellState.liquidGlassEnabled && !ShellState.activeMonitorFullscreen && root.captureSource !== null && root.hostReady && (!root.onlyWhenHighlighted || root.active || root.hovered)
 
     property real mappedX: 0
     property real mappedY: 0

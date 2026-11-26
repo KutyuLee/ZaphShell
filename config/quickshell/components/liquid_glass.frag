@@ -113,27 +113,21 @@ void main() {
         }
     }
 
-    // Preserve crystal-clear vivid color on dark backgrounds; progressively smoke bright areas for crisp text legibility
-    float bgLum = dot(refrCol.rgb, vec3(0.2126, 0.7152, 0.0722));
-    float darkThemeMask = 1.0 - smoothstep(0.35, 0.65, dot(uTint.rgb, vec3(0.299, 0.587, 0.114)));
-    float brightBg = smoothstep(0.42, 0.92, bgLum) * darkThemeMask;
-    vec3 smokedColor = refrCol.rgb * mix(1.02, 0.56, brightBg);
-    vec3 smokedBase = mix(smokedColor, vec3(0.08, 0.10, 0.13), brightBg * 0.36);
-    vec3 glassRgb = mix(smokedBase, uTint.rgb, uTint.a);
+    // Keep natural, true-to-source refracted colors (no per-pixel luminance darkening or solarized outlines)
+    vec3 glassRgb = mix(refrCol.rgb, uTint.rgb, uTint.a);
 
     // Subtle static top-left glass sheen (zero moving spotlights or idle repaints)
     vec2 normPos = (p_px + b_px) / max(vec2(1.0), uBoxSize);
     float specGlow = smoothstep(0.75, 0.0, distance(normPos, vec2(0.18, 0.14))) * 0.028;
 
-    // Subtle slightly-thicker glass Fresnel catchlight + crisp dark edge hairline on pure white
+    // Clean glass Fresnel catchlight + crisp specular rim
     float bevelBand = smoothstep(0.58, 0.99, edge);
     float lightAngle = pow(abs(dot(refractDir, normalize(vec2(-0.70, -0.71)))), 2.1);
     float rimStroke = smoothstep(-1.45, -0.35, dmask);
     float rimIntensity = bevelBand * lightAngle * 0.095 + rimStroke * (0.065 + 0.17 * lightAngle);
     vec3 rimCol = uRimColor.rgb * rimIntensity * uRimColor.a;
-    float outerEdgeDark = rimStroke * brightBg * 0.10;
 
-    vec3 finalRgb = clamp(glassRgb * (1.0 - outerEdgeDark) + vec3(specGlow * (1.0 - brightBg * 0.5)) + rimCol * (1.0 - brightBg * 0.45), 0.0, 1.0);
+    vec3 finalRgb = clamp(glassRgb + vec3(specGlow) + rimCol, 0.0, 1.0);
     float alpha = inShape * qt_Opacity;
     fragColor = vec4(finalRgb * alpha, alpha);
 }

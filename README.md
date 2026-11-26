@@ -1,4 +1,4 @@
-# ZaphShell `v0.3.2`
+# ZaphShell `v0.4.0`
 
 A complete, ultra-fluid, morphing desktop environment designed for **Hyprland** using **Quickshell** and **Qt Quick / QML**.
 

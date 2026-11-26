@@ -53,14 +53,14 @@ PanelWindow {
     }
 
     readonly property var weatherStates: [
-        { mode: "",             icon: "󰑐", label: "Live Weather (Auto)", accent: "#60A5FA" },
-        { mode: "clear",        icon: "󰖙", label: "Clear Sky",           accent: "#FBBF24" },
-        { mode: "partlyCloudy", icon: "󰖕", label: "Partly Cloudy",       accent: "#FCD34D" },
-        { mode: "cloudy",       icon: "󰖐", label: "Cloudy / Overcast",   accent: "#94A3B8" },
-        { mode: "rain",         icon: "󰖗", label: "Rainy",               accent: "#38BDF8" },
-        { mode: "storm",        icon: "󰖓", label: "Thunderstorm",        accent: "#FACC15" },
-        { mode: "snow",         icon: "󰖘", label: "Snowy",               accent: "#BAE6FD" },
-        { mode: "fog",          icon: "󰖑", label: "Foggy",               accent: "#99F6E4" }
+        { mode: "",             icon: "󰑐", label: "Live Weather (Auto)" },
+        { mode: "clear",        icon: "󰖙", label: "Clear Sky" },
+        { mode: "partlyCloudy", icon: "󰖕", label: "Partly Cloudy" },
+        { mode: "cloudy",       icon: "󰖐", label: "Cloudy / Overcast" },
+        { mode: "rain",         icon: "󰖗", label: "Rainy" },
+        { mode: "storm",        icon: "󰖓", label: "Thunderstorm" },
+        { mode: "snow",         icon: "󰖘", label: "Snowy" },
+        { mode: "fog",          icon: "󰖑", label: "Foggy" }
     ]
 
     DesktopCaptureSource {
@@ -81,7 +81,7 @@ PanelWindow {
         y: Theme.barBottomY + 4
         width: Math.max(1, root.w)
         height: Math.max(1, root.h)
-        radius: Math.min(width / 2, height / 2, 22)
+        radius: Math.min(width / 2, height / 2, 26)
         color: "transparent"
         border.width: 0
 
@@ -107,7 +107,7 @@ PanelWindow {
             screenW: debugCard.width
             screenH: debugCard.height
             cornerRadius: debugCard.radius
-            bevelWidth: 0.16
+            bevelWidth: 0.18
         }
 
         Item {
@@ -152,29 +152,33 @@ PanelWindow {
                             Text {
                                 text: "DEBUG MENU"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 9
+                                font.pixelSize: 10
                                 font.weight: Font.Bold
-                                font.letterSpacing: 0.8
+                                font.letterSpacing: 0.7
                                 color: Theme.textDim
                                 Layout.fillWidth: true
                             }
 
                             Rectangle {
-                                width: 20
-                                height: 20
-                                radius: 10
-                                color: closeMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                                scale: closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.08 : 1.0)
-                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: closeMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                                border.width: 1
+                                border.color: closeMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                                scale: closeMouse.pressed ? 0.90 : (closeMouse.containsMouse ? 1.05 : 1.0)
+                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                                Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "󰅖"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 11
-                                    color: closeMouse.containsMouse ? Theme.text : Theme.textDim
-                                    Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                                    text: "✕"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                    color: closeMouse.containsMouse ? Theme.text : Theme.subtext
+                                    Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
                                 }
 
                                 MouseArea {
@@ -192,7 +196,7 @@ PanelWindow {
                     Rectangle {
                         width: parent.width
                         height: 28
-                        radius: 8
+                        radius: 14
                         color: testRowLg.isLiquidActive ? "transparent" : (testNotifRowMouse.pressed
                             ? Theme.glassSurfaceActive
                             : (testNotifRowMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"))
@@ -201,33 +205,33 @@ PanelWindow {
                             id: testRowLg
                             anchors.fill: parent
                             z: -1
-                            cornerRadius: 8
+                            cornerRadius: 14
                             onlyWhenHighlighted: true
                             hovered: testNotifRowMouse.containsMouse
                         }
                         scale: testNotifRowMouse.pressed ? 0.96 : (testNotifRowMouse.containsMouse ? 1.02 : 1.0)
-                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: 110 } }
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(140, 100) } }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             spacing: 8
 
                             Text {
                                 text: "󰂞"
                                 font.family: Theme.iconFont
                                 font.pixelSize: 14
-                                color: Theme.accent
+                                color: Theme.text
                             }
 
                             Text {
                                 text: "Test Notification"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 font.weight: Font.Medium
-                                color: Theme.subtext
+                                color: Theme.text
                                 Layout.fillWidth: true
                             }
                         }
@@ -240,6 +244,61 @@ PanelWindow {
                             onClicked: {
                                 ShellState.triggerTestNotification();
                                 ShellState.weatherDebugOpen = false;
+                            }
+                        }
+                    }
+
+                    // Startup Animation Preview action row
+                    Rectangle {
+                        width: parent.width
+                        height: 28
+                        radius: 14
+                        color: startupRowLg.isLiquidActive ? "transparent" : (startupRowMouse.pressed
+                            ? Theme.glassSurfaceActive
+                            : (startupRowMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"))
+
+                        LiquidGlassSurface {
+                            id: startupRowLg
+                            anchors.fill: parent
+                            z: -1
+                            cornerRadius: 14
+                            onlyWhenHighlighted: true
+                            hovered: startupRowMouse.containsMouse
+                        }
+                        scale: startupRowMouse.pressed ? 0.96 : (startupRowMouse.containsMouse ? 1.02 : 1.0)
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(140, 100) } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 8
+
+                            Text {
+                                text: "󰐊"
+                                font.family: Theme.iconFont
+                                font.pixelSize: 13
+                                color: Theme.text
+                            }
+
+                            Text {
+                                text: "Startup Animation"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                color: Theme.text
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        MouseArea {
+                            id: startupRowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                ShellState.triggerStartupPreview();
                             }
                         }
                     }
@@ -270,21 +329,21 @@ PanelWindow {
                                 readonly property bool isSel: ShellState.weatherDebugTime === modelData.key
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 24
-                                radius: 8
+                                radius: 12
                                 color: timePillLg.isLiquidActive ? "transparent" : (timePill.isSel
                                     ? Theme.glassSurfaceActive
                                     : (timePillMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"))
                                 border.width: (!timePillLg.isLiquidActive && timePill.isSel) ? 1 : 0
                                 border.color: timePill.isSel ? Theme.glassBorder : "transparent"
                                 scale: timePillMouse.pressed ? 0.94 : (timePillMouse.containsMouse ? 1.03 : 1.0)
-                                Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(140, 100) } }
 
                                 LiquidGlassSurface {
                                     id: timePillLg
                                     anchors.fill: parent
                                     z: -1
-                                    cornerRadius: 8
+                                    cornerRadius: 12
                                     onlyWhenHighlighted: true
                                     active: timePill.isSel
                                     hovered: timePillMouse.containsMouse
@@ -323,7 +382,7 @@ PanelWindow {
 
                             width: parent.width
                             height: 28
-                            radius: 8
+                            radius: 14
                             color: stateItemLg.isLiquidActive ? "transparent" : (stateItem.isSelected
                                 ? Theme.glassSurfaceActive
                                 : (stateMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"))
@@ -334,33 +393,33 @@ PanelWindow {
                                 id: stateItemLg
                                 anchors.fill: parent
                                 z: -1
-                                cornerRadius: 8
+                                cornerRadius: 14
                                 onlyWhenHighlighted: true
                                 active: stateItem.isSelected
                                 hovered: stateMouse.containsMouse
                             }
 
                             scale: stateMouse.pressed ? 0.96 : (stateMouse.containsMouse ? 1.02 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 110 } }
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(140, 100) } }
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
                                 spacing: 8
 
                                 Text {
                                     text: stateItem.modelData.icon
                                     font.family: Theme.iconFont
                                     font.pixelSize: 14
-                                    color: stateItem.modelData.accent
+                                    color: stateItem.isSelected ? Theme.text : Theme.subtext
                                 }
 
                                 Text {
                                     text: stateItem.modelData.label
                                     font.family: Theme.fontFamily
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     font.weight: stateItem.isSelected ? Font.Bold : Font.Medium
                                     color: stateItem.isSelected ? Theme.text : Theme.subtext
                                     Layout.fillWidth: true
@@ -372,7 +431,7 @@ PanelWindow {
                                     width: 6
                                     height: 6
                                     radius: 3
-                                    color: stateItem.modelData.accent
+                                    color: Theme.text
                                 }
                             }
 

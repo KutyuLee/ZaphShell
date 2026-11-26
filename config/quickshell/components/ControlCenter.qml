@@ -102,10 +102,11 @@ PanelWindow {
             if (root.wifiPromptSsid.length > 0) {
                 root.wifiPromptSsid = "";
                 root.wifiErrorMsg = "";
-            } else if (ShellState.networkExtended || ShellState.bluetoothExtended || ShellState.audioExtended) {
+            } else if (ShellState.networkExtended || ShellState.bluetoothExtended || ShellState.audioExtended || ShellState.awakeExtended) {
                 ShellState.networkExtended = false;
                 ShellState.bluetoothExtended = false;
                 ShellState.audioExtended = false;
+                ShellState.awakeExtended = false;
             } else {
                 ShellState.controlCenterOpen = false;
             }
@@ -407,15 +408,18 @@ PanelWindow {
             + netSubTrans.x * 1.71
             + btSubTrans.x * 1.93
             + audioSubTrans.x * 2.11
-            + netSubListView.contentY * 1.03
+            + awakeSubTrans.x * 2.29
             + btSubListView.contentY * 1.07
-            + audioSubListView.contentY * 1.09
+            + ccAudioMixer.appsScrollY * 1.09
+            + ccAudioMixer.outputCardHeight * 2.13
+            + ccNetworkMenu.listScrollY * 1.03
             + mediaTabView.slideX * 2.33
             + activeTab * 11.0
             + scrollTick
             + (ShellState.networkExtended ? 17.0 : 0.0)
             + (ShellState.bluetoothExtended ? 23.0 : 0.0)
             + (ShellState.audioExtended ? 29.0 : 0.0)
+            + (ShellState.awakeExtended ? 31.0 : 0.0)
 
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.isModalHandoff ? ShellState.centerIslandY : Theme.barTopGap
@@ -462,6 +466,7 @@ PanelWindow {
         }
 
         property int activeTab: ShellState.ccActiveTab
+        readonly property bool isAnyQuickSubmenu: ShellState.networkExtended || ShellState.bluetoothExtended || ShellState.audioExtended || ShellState.awakeExtended
 
         // Refresh audio, network & bluetooth models cleanly whenever Control Center opens
         Connections {
@@ -526,9 +531,9 @@ PanelWindow {
                 y: 16
                 text: "NOW PLAYING"
                 font.family: Theme.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: 10
                 font.weight: Font.Bold
-                font.letterSpacing: 0.9
+                font.letterSpacing: 0.7
                 color: ShellState.mediaArtColor
             }
 
@@ -680,6 +685,7 @@ PanelWindow {
                                     ShellState.networkExtended = false;
                                     ShellState.bluetoothExtended = false;
                                     ShellState.audioExtended = false;
+                                    ShellState.awakeExtended = false;
                                     ShellState.ccActiveTab = index;
                                 }
                             }
@@ -692,7 +698,7 @@ PanelWindow {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                clip: true
+                clip: false
 
                 // ================= TAB 0: QUICK SETTINGS (STRICT 174px / 82px MODULAR GRID) =================
                 Item {
@@ -714,12 +720,12 @@ PanelWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         spacing: 10
-                        opacity: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended) ? 1.0 : 0.0
+                        opacity: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended && !ShellState.awakeExtended) ? 1.0 : 0.0
                         visible: opacity > 0.01
-                        enabled: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended)
+                        enabled: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended && !ShellState.awakeExtended)
                         transform: Translate {
                             id: quickMainTrans
-                            x: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended) ? 0 : -18
+                            x: (!ShellState.networkExtended && !ShellState.bluetoothExtended && !ShellState.audioExtended && !ShellState.awakeExtended) ? 0 : -18
                             Behavior on x { NumberAnimation { duration: ShellState.animDur(360, 240); easing.type: ShellState.animPrimaryEase } }
                         }
                         Behavior on opacity { NumberAnimation { duration: ShellState.animDur(280, 190); easing.type: ShellState.animPrimaryEase } }
@@ -758,6 +764,7 @@ PanelWindow {
                                             ShellState.networkExtended = true;
                                             ShellState.bluetoothExtended = false;
                                             ShellState.audioExtended = false;
+                                            ShellState.awakeExtended = false;
                                         }
                                     }
 
@@ -851,6 +858,7 @@ PanelWindow {
                                             ShellState.bluetoothExtended = true;
                                             ShellState.networkExtended = false;
                                             ShellState.audioExtended = false;
+                                            ShellState.awakeExtended = false;
                                         }
                                     }
 
@@ -1352,6 +1360,7 @@ PanelWindow {
                                                 ShellState.audioExtended = true;
                                                 ShellState.networkExtended = false;
                                                 ShellState.bluetoothExtended = false;
+                                                ShellState.awakeExtended = false;
                                             }
                                         }
                                     }
@@ -1491,11 +1500,25 @@ PanelWindow {
                                         }
                                     }
 
+                                    MouseArea {
+                                        id: qAwakeMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            ShellState.awakeExtended = true;
+                                            ShellState.networkExtended = false;
+                                            ShellState.bluetoothExtended = false;
+                                            ShellState.audioExtended = false;
+                                        }
+                                    }
+
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
-                                        spacing: 8
+                                        anchors.rightMargin: 8
+                                        spacing: 7
+                                        z: 2
 
                                         Rectangle {
                                             Layout.preferredWidth: 28
@@ -1504,7 +1527,7 @@ PanelWindow {
                                             color: qAwakeCard.active ? Theme.sliderFill : Theme.glassCard
                                             border.width: qAwakeCard.active ? 0 : 1
                                             border.color: Theme.glassBorder
-                                            scale: qAwakeMouse.pressed ? 0.90 : (qAwakeMouse.containsMouse ? 1.06 : 1.0)
+                                            scale: qAwakeToggleMouse.pressed ? 0.88 : (qAwakeToggleMouse.containsMouse ? 1.07 : 1.0)
                                             Behavior on scale { NumberAnimation { duration: ShellState.animDur(170, 115); easing.type: ShellState.animPrimaryEase } }
                                             Behavior on color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
                                             Behavior on border.color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
@@ -1517,6 +1540,14 @@ PanelWindow {
                                                 font.pixelSize: 14
                                                 color: qAwakeCard.active ? Theme.sliderFillFg : Theme.textDim
                                                 Behavior on color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
+                                            }
+
+                                            MouseArea {
+                                                id: qAwakeToggleMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: ShellState.awakeActive = !ShellState.awakeActive
                                             }
                                         }
 
@@ -1534,21 +1565,25 @@ PanelWindow {
                                             }
 
                                             Text {
-                                                text: qAwakeCard.active ? "On" : "Off"
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                text: qAwakeCard.active
+                                                    ? (ShellState.awakeTimerRemainingSec > 0 ? ShellState.formatAwakeRemaining(true) : "On")
+                                                    : "Off"
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 10
+                                                font.features: { "tnum": 1 }
                                                 color: qAwakeCard.active ? Theme.subtext : Theme.textDim
                                                 Behavior on color { ColorAnimation { duration: ShellState.animDur(200, 140) } }
                                             }
                                         }
-                                    }
 
-                                    MouseArea {
-                                        id: qAwakeMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: ShellState.awakeActive = !ShellState.awakeActive
+                                        Text {
+                                            text: "󰅂"
+                                            font.family: Theme.iconFont
+                                            font.pixelSize: 12
+                                            color: Theme.textDim
+                                        }
                                     }
                                 }
 
@@ -1704,10 +1739,13 @@ PanelWindow {
                                             }
 
                                             Text {
-                                                text: ShellState.liquidGlassEnabled ? "Glass Lock" : (Theme.lightMode ? "Light" : "Dark")
+                                                text: qThemeModeMouse.glassLockHint
+                                                    ? "Disable Glass first"
+                                                    : (ShellState.liquidGlassEnabled ? "Glass Lock" : (Theme.lightMode ? "Light" : "Dark"))
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 10
-                                                color: Theme.subtext
+                                                font.weight: qThemeModeMouse.glassLockHint ? Font.DemiBold : Font.Normal
+                                                color: qThemeModeMouse.glassLockHint ? Theme.text : Theme.subtext
                                             }
                                         }
                                     }
@@ -1715,10 +1753,23 @@ PanelWindow {
                                     MouseArea {
                                         id: qThemeModeMouse
                                         anchors.fill: parent
-                                        enabled: !ShellState.liquidGlassEnabled
-                                        hoverEnabled: !ShellState.liquidGlassEnabled
-                                        cursorShape: ShellState.liquidGlassEnabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-                                        onClicked: ShellState.toggleThemeMode()
+                                        property bool glassLockHint: false
+                                        Timer {
+                                            id: glassLockHintTimer
+                                            interval: 1600
+                                            repeat: false
+                                            onTriggered: qThemeModeMouse.glassLockHint = false
+                                        }
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (ShellState.liquidGlassEnabled) {
+                                                glassLockHint = true;
+                                                glassLockHintTimer.restart();
+                                            } else {
+                                                ShellState.toggleThemeMode();
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1928,12 +1979,11 @@ PanelWindow {
                     }
 
                     // ---------------- NETWORK EXTENDED SUB-PAGE ----------------
-                    ColumnLayout {
+                    Item {
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 364
-                        spacing: 10
+                        height: 374
                         opacity: ShellState.networkExtended ? 1.0 : 0.0
                         visible: opacity > 0.01
                         enabled: ShellState.networkExtended
@@ -1944,518 +1994,12 @@ PanelWindow {
                         }
                         Behavior on opacity { NumberAnimation { duration: ShellState.animDur(280, 190); easing.type: ShellState.animPrimaryEase } }
 
-                        // Consistent Submenu Header Row
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            spacing: 10
-
-                            GlassBox {
-                                implicitWidth: 34
-                                implicitHeight: 34
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
-                                cornerRadius: 17
-                                hovered: netBackMouse.containsMouse
-                                pressed: netBackMouse.pressed
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "󰅁"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 16
-                                    color: Theme.text
-                                }
-
-                                MouseArea {
-                                    id: netBackMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: ShellState.networkExtended = false
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Network & Wi-Fi"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 14
-                                font.weight: Font.Bold
-                                color: Theme.text
-                                elide: Text.ElideRight
-                            }
-
-                            GlassBox {
-                                implicitWidth: 78
-                                implicitHeight: 30
-                                Layout.preferredWidth: 78
-                                Layout.preferredHeight: 30
-                                cornerRadius: 15
-                                hovered: netRefreshMouse.containsMouse
-                                pressed: netRefreshMouse.pressed
-
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text {
-                                        text: "󰑐"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 12
-                                        color: Theme.text
-                                    }
-                                    Text {
-                                        text: "Refresh"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 10
-                                        font.weight: Font.Bold
-                                        color: Theme.text
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: netRefreshMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Quickshell.execDetached([ShellState.script("network-manager.sh"), "rescan"]);
-                                        netListProc.running = false;
-                                        netListProc.running = true;
-                                        netRefreshTimer.restart();
-                                    }
-                                }
-                            }
-                        }
-
-                        // Inline Wi-Fi Password Prompt (shown when connecting to a secured SSID without a saved secret)
-                        GlassBox {
-                            id: wifiPasswordCard
-                            readonly property bool showCard: root.wifiPromptSsid.length > 0 || root.wifiErrorMsg.length > 0
-                            readonly property real targetH: root.wifiPromptSsid.length > 0 ? (root.wifiErrorMsg.length > 0 ? 104 : 84) : (root.wifiErrorMsg.length > 0 ? 34 : 0)
-                            property string displaySsid: ""
-                            Connections {
-                                target: root
-                                function onWifiPromptSsidChanged() {
-                                    if (root.wifiPromptSsid.length > 0) wifiPasswordCard.displaySsid = root.wifiPromptSsid;
-                                }
-                            }
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: targetH
-                            Behavior on Layout.preferredHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                            opacity: showCard ? 1.0 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.InOutCubic } }
-                            visible: Layout.preferredHeight > 0.5 || opacity > 0.005
-                            clip: true
-                            cornerRadius: 16
-                            active: root.wifiPromptSsid.length > 0
-
-                            function submitWifiPassword() {
-                                if (root.wifiPromptSsid.length === 0) return;
-                                root.wifiConnecting = true;
-                                root.wifiErrorMsg = "";
-                                root.netActionCmd = "connect";
-                                root.netActionTarget = root.wifiPromptSsid;
-                                root.netActionPassword = wifiPasswordInput.text;
-                                netActionProc.running = false;
-                                netActionProc.running = true;
-                            }
-
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
-                                anchors.topMargin: 8
-                                anchors.bottomMargin: 8
-                                spacing: 6
-
-                                transform: Translate {
-                                    y: wifiPasswordCard.showCard ? 0 : -6
-                                    Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: wifiPasswordCard.displaySsid.length > 0 && (root.wifiPromptSsid.length > 0 || wifiPasswordCard.opacity > 0.005)
-                                    spacing: 8
-
-                                    Text {
-                                        text: "󰤪"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 13
-                                        color: Theme.accent
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "Password for " + wifiPasswordCard.displaySsid
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.Bold
-                                        color: Theme.text
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Rectangle {
-                                        width: 22
-                                        height: 22
-                                        radius: 11
-                                        color: netPwCloseMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                                        scale: netPwCloseMouse.pressed ? 0.88 : (netPwCloseMouse.containsMouse ? 1.08 : 1.0)
-                                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "󰅖"
-                                            font.family: Theme.iconFont
-                                            font.pixelSize: 13
-                                            color: netPwCloseMouse.containsMouse ? Theme.text : Theme.subtext
-                                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
-                                        }
-
-                                        MouseArea {
-                                            id: netPwCloseMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                root.wifiPromptSsid = "";
-                                                root.wifiErrorMsg = "";
-                                                wifiPasswordInput.text = "";
-                                            }
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: wifiPasswordCard.displaySsid.length > 0 && (root.wifiPromptSsid.length > 0 || wifiPasswordCard.opacity > 0.005)
-                                    spacing: 6
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 30
-                                        radius: 10
-                                        color: Theme.glassCard
-                                        border.width: 1
-                                        border.color: wifiPasswordInput.activeFocus ? Theme.accent : Theme.glassBorder
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 10
-                                            anchors.rightMargin: 8
-                                            spacing: 6
-
-                                            TextInput {
-                                                id: wifiPasswordInput
-                                                Layout.fillWidth: true
-                                                Layout.alignment: Qt.AlignVCenter
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 11
-                                                color: Theme.text
-                                                selectionColor: Theme.accent
-                                                echoMode: root.wifiShowPassword ? TextInput.Normal : TextInput.Password
-                                                clip: true
-                                                Keys.onReturnPressed: wifiPasswordCard.submitWifiPassword()
-                                                Keys.onEnterPressed: wifiPasswordCard.submitWifiPassword()
-
-                                                Text {
-                                                    anchors.fill: parent
-                                                    verticalAlignment: Text.AlignVCenter
-                                                    text: "Enter Wi-Fi password..."
-                                                    font: parent.font
-                                                    color: Theme.textDim
-                                                    visible: parent.text.length === 0
-                                                }
-                                            }
-
-                                            Rectangle {
-                                                width: 22
-                                                height: 22
-                                                radius: 11
-                                                color: netPwEyeMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                                                scale: netPwEyeMouse.pressed ? 0.88 : (netPwEyeMouse.containsMouse ? 1.08 : 1.0)
-                                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: root.wifiShowPassword ? "󰈈" : "󰈉"
-                                                    font.family: Theme.iconFont
-                                                    font.pixelSize: 13
-                                                    color: netPwEyeMouse.containsMouse ? Theme.text : Theme.subtext
-                                                    Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
-                                                }
-
-                                                MouseArea {
-                                                    id: netPwEyeMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.wifiShowPassword = !root.wifiShowPassword
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    GlassBox {
-                                        implicitWidth: 74
-                                        implicitHeight: 30
-                                        Layout.preferredWidth: 74
-                                        Layout.preferredHeight: 30
-                                        cornerRadius: 10
-                                        active: true
-                                        hovered: wifiJoinMouse.containsMouse
-                                        pressed: wifiJoinMouse.pressed
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: root.wifiConnecting ? "Joining..." : "Connect"
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            font.weight: Font.Bold
-                                            color: Theme.text
-                                        }
-
-                                        MouseArea {
-                                            id: wifiJoinMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: wifiPasswordCard.submitWifiPassword()
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: root.wifiErrorMsg.length > 0
-                                    text: root.wifiErrorMsg
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 10
-                                    color: "#F87171"
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-
-                        // Scrollable Network Interfaces & Connections List (with smooth fade-out)
-                        ListView {
-                            id: netSubListView
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            spacing: 8
-                            topMargin: 4
-                            bottomMargin: 14
-                            model: netItemsModel
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            property real scrollTargetY: 0
-                            readonly property real topFade: Math.min(1.0, Math.max(0.0, contentY / 14.0))
-                            readonly property real botFade: Math.min(1.0, Math.max(0.0, (contentHeight - height - contentY) / 14.0))
-
-                            Behavior on contentY {
-                                NumberAnimation { duration: 105; easing.type: Easing.OutCubic }
-                            }
-
-                            WheelHandler {
-                                target: null
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                onWheel: event => {
-                                    const maxContentY = Math.max(0, netSubListView.contentHeight - netSubListView.height);
-                                    const delta = event.angleDelta.y;
-                                    const step = (delta !== 0 ? (delta / 120.0) : (event.pixelDelta.y / 18.0)) * 110;
-                                    netSubListView.scrollTargetY = Math.max(0, Math.min(maxContentY, netSubListView.scrollTargetY - step));
-                                    netSubListView.contentY = netSubListView.scrollTargetY;
-                                    event.accepted = true;
-                                }
-                            }
-
-                            layer.enabled: true
-                            layer.effect: OpacityMask {
-                                maskSource: Item {
-                                    width: Math.max(1, netSubListView.width)
-                                    height: Math.max(1, netSubListView.height)
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        gradient: Gradient {
-                                            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 1.0 - netSubListView.topFade) }
-                                            GradientStop { position: 0.02; color: Qt.rgba(1, 1, 1, 1.0 - netSubListView.topFade) }
-                                            GradientStop { position: 0.06; color: Qt.rgba(1, 1, 1, 1.0 - 0.65 * netSubListView.topFade) }
-                                            GradientStop { position: 0.11; color: "#ffffffff" }
-                                            GradientStop { position: 0.87; color: "#ffffffff" }
-                                            GradientStop { position: 0.93; color: Qt.rgba(1, 1, 1, 1.0 - 0.68 * netSubListView.botFade) }
-                                            GradientStop { position: 0.98; color: Qt.rgba(1, 1, 1, 1.0 - netSubListView.botFade) }
-                                            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 1.0 - netSubListView.botFade) }
-                                        }
-                                    }
-                                }
-                            }
-
-                            delegate: GlassBox {
-                                id: netItemCard
-                                required property var model
-                                required property int index
-                                width: netSubListView.width
-                                height: 64
-                                cornerRadius: 16
-                                active: model.active
-                                hovered: netItemMouse.containsMouse
-                                pressed: netItemMouse.pressed
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 12
-
-                                    GlassBadge {
-                                        badgeSize: 38
-                                        iconSize: 18
-                                        active: netItemCard.model.active
-                                        icon: netItemCard.model.icon
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: netItemCard.model.title
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 12
-                                            font.weight: Font.Bold
-                                            color: Theme.text
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: netItemCard.model.subtitle
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            color: Theme.subtext
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    GlassBox {
-                                        implicitWidth: 78
-                                        implicitHeight: 28
-                                        Layout.preferredWidth: 78
-                                        Layout.preferredHeight: 28
-                                        cornerRadius: 14
-                                        active: netItemCard.model.active
-                                        hovered: netItemMouse.containsMouse
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: netItemCard.model.statusText
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            font.weight: Font.Bold
-                                            color: Theme.text
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: netItemMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (netItemCard.model.itemType === "ssid") {
-                                            if (netItemCard.model.active) {
-                                                root.netActionCmd = "disconnect";
-                                                root.netActionTarget = netItemCard.model.itemId;
-                                                root.netActionPassword = "";
-                                                netItemsModel.setProperty(netItemCard.index, "statusText", "Disconnecting...");
-                                                netActionProc.running = false;
-                                                netActionProc.running = true;
-                                            } else if (!netItemCard.model.hasSecret) {
-                                                root.wifiErrorMsg = "";
-                                                root.wifiPromptSsid = netItemCard.model.itemId;
-                                                wifiPasswordInput.text = "";
-                                                wifiPasswordInput.forceActiveFocus();
-                                            } else {
-                                                root.wifiErrorMsg = "";
-                                                root.wifiPromptSsid = "";
-                                                root.wifiConnecting = true;
-                                                root.netActionCmd = "connect";
-                                                root.netActionTarget = netItemCard.model.itemId;
-                                                root.netActionPassword = "";
-                                                netItemsModel.setProperty(netItemCard.index, "statusText", "Connecting...");
-                                                netActionProc.running = false;
-                                                netActionProc.running = true;
-                                            }
-                                        } else if (netItemCard.model.itemType === "wifi") {
-                                            const nextOn = !root.wifiRadioActive;
-                                            root.wifiTargetCmd = nextOn ? "on" : "off";
-                                            root.wifiRadioActive = nextOn;
-                                            root.wifiStatusText = nextOn ? "Enabling..." : "Off";
-                                            netItemsModel.setProperty(netItemCard.index, "statusText", nextOn ? "Enabling..." : "Disabling...");
-                                            wifiToggleProc.running = false;
-                                            wifiToggleProc.running = true;
-                                        } else if (netItemCard.model.itemType === "ethernet") {
-                                            const nextEthOn = !netItemCard.model.active;
-                                            root.netActionCmd = nextEthOn ? "eth_on" : "eth_off";
-                                            root.netActionTarget = netItemCard.model.itemId;
-                                            root.netActionPassword = "";
-                                            netItemsModel.setProperty(netItemCard.index, "statusText", nextEthOn ? "Enabling..." : "Disabling...");
-                                            netActionProc.running = false;
-                                            netActionProc.running = true;
-                                        } else {
-                                            netListProc.running = false;
-                                            netListProc.running = true;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Consistent Full-Width Bottom Action Button
-                        GlassBox {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 42
-                            cornerRadius: 21
-                            hovered: netOpenMouse.containsMouse
-                            pressed: netOpenMouse.pressed
-
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: 8
-
-                                Text {
-                                    text: "󰒓"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 14
-                                    color: Theme.text
-                                }
-
-                                Text {
-                                    text: "Open Network Manager (nmtui)"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    color: Theme.text
-                                }
-                            }
-
-                            MouseArea {
-                                id: netOpenMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    ShellState.controlCenterOpen = false;
-                                    ShellState.launchTerminal("nmtui");
-                                }
-                            }
+                        NetworkMenuContent {
+                            id: ccNetworkMenu
+                            anchors.fill: parent
+                            active: ShellState.controlCenterOpen && ShellState.networkExtended
+                            showBackButton: true
+                            onBackRequested: ShellState.networkExtended = false
                         }
                     }
 
@@ -2479,15 +2023,15 @@ PanelWindow {
                         // Consistent Submenu Header Row
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            spacing: 10
+                            Layout.preferredHeight: 28
+                            spacing: 6
 
                             GlassBox {
-                                implicitWidth: 34
-                                implicitHeight: 34
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
-                                cornerRadius: 17
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                cornerRadius: 14
                                 hovered: btBackMouse.containsMouse
                                 pressed: btBackMouse.pressed
 
@@ -2495,7 +2039,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     text: "󰅁"
                                     font.family: Theme.iconFont
-                                    font.pixelSize: 16
+                                    font.pixelSize: 14
                                     color: Theme.text
                                 }
 
@@ -2512,18 +2056,18 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 text: "Bluetooth Devices"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 14
+                                font.pixelSize: 13
                                 font.weight: Font.Bold
                                 color: Theme.text
                                 elide: Text.ElideRight
                             }
 
                             GlassBox {
-                                implicitWidth: 78
-                                implicitHeight: 30
-                                Layout.preferredWidth: 78
-                                Layout.preferredHeight: 30
-                                cornerRadius: 15
+                                implicitWidth: 72
+                                implicitHeight: 26
+                                Layout.preferredWidth: 72
+                                Layout.preferredHeight: 26
+                                cornerRadius: 13
                                 hovered: btScanTopMouse.containsMouse
                                 pressed: btScanTopMouse.pressed
 
@@ -2621,7 +2165,7 @@ PanelWindow {
                                 required property int index
                                 width: btSubListView.width
                                 height: 64
-                                cornerRadius: 16
+                                cornerRadius: 18
                                 active: model.active
                                 hovered: btItemMouse.containsMouse
                                 pressed: btItemMouse.pressed
@@ -2747,13 +2291,12 @@ PanelWindow {
                         }
                     }
 
-                    // ---------------- AUDIO OUTPUT EXTENDED SUB-PAGE ----------------
-                    ColumnLayout {
+                    // ---------------- AUDIO MIXER EXTENDED SUB-PAGE ----------------
+                    Item {
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
-                        height: 364
-                        spacing: 10
+                        height: 394
                         opacity: ShellState.audioExtended ? 1.0 : 0.0
                         visible: opacity > 0.01
                         enabled: ShellState.audioExtended
@@ -2764,258 +2307,38 @@ PanelWindow {
                         }
                         Behavior on opacity { NumberAnimation { duration: ShellState.animDur(280, 190); easing.type: ShellState.animPrimaryEase } }
 
-                        // Consistent Submenu Header Row
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 36
-                            spacing: 10
-
-                            GlassBox {
-                                implicitWidth: 34
-                                implicitHeight: 34
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
-                                cornerRadius: 17
-                                hovered: audioBackMouse.containsMouse
-                                pressed: audioBackMouse.pressed
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "󰅁"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 16
-                                    color: Theme.text
-                                }
-
-                                MouseArea {
-                                    id: audioBackMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: ShellState.audioExtended = false
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Audio Output"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 14
-                                font.weight: Font.Bold
-                                color: Theme.text
-                                elide: Text.ElideRight
-                            }
-
-                            GlassBox {
-                                implicitWidth: 78
-                                implicitHeight: 30
-                                Layout.preferredWidth: 78
-                                Layout.preferredHeight: 30
-                                cornerRadius: 15
-                                hovered: audioRefreshMouse.containsMouse
-                                pressed: audioRefreshMouse.pressed
-
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Text {
-                                        text: "󰑐"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 12
-                                        color: Theme.text
-                                    }
-                                    Text {
-                                        text: "Refresh"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 10
-                                        font.weight: Font.Bold
-                                        color: Theme.text
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: audioRefreshMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: audioListProc.running = true
-                                }
-                            }
+                        AudioMixerContent {
+                            id: ccAudioMixer
+                            anchors.fill: parent
+                            active: ShellState.controlCenterOpen && ShellState.audioExtended
+                            showMasterSection: true
+                            showBackButton: true
+                            onBackRequested: ShellState.audioExtended = false
                         }
+                    }
 
-                        // Scrollable Audio Output Sinks List (with balanced wheel scroll & smooth top/bottom fade-out)
-                        ListView {
-                            id: audioSubListView
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            spacing: 8
-                            topMargin: 4
-                            bottomMargin: 14
-                            model: audioSinksModel
-                            boundsBehavior: Flickable.StopAtBounds
-
-                            property real scrollTargetY: 0
-                            readonly property real topFade: Math.min(1.0, Math.max(0.0, contentY / 14.0))
-                            readonly property real botFade: Math.min(1.0, Math.max(0.0, (contentHeight - height - contentY) / 14.0))
-
-                            Behavior on contentY {
-                                NumberAnimation { duration: 105; easing.type: Easing.OutCubic }
-                            }
-
-                            WheelHandler {
-                                target: null
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                onWheel: event => {
-                                    const maxContentY = Math.max(0, audioSubListView.contentHeight - audioSubListView.height);
-                                    const delta = event.angleDelta.y;
-                                    const step = (delta !== 0 ? (delta / 120.0) : (event.pixelDelta.y / 18.0)) * 110;
-                                    audioSubListView.scrollTargetY = Math.max(0, Math.min(maxContentY, audioSubListView.scrollTargetY - step));
-                                    audioSubListView.contentY = audioSubListView.scrollTargetY;
-                                    event.accepted = true;
-                                }
-                            }
-
-                            layer.enabled: true
-                            layer.effect: OpacityMask {
-                                maskSource: Item {
-                                    width: Math.max(1, audioSubListView.width)
-                                    height: Math.max(1, audioSubListView.height)
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        gradient: Gradient {
-                                            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 1.0 - audioSubListView.topFade) }
-                                            GradientStop { position: 0.02; color: Qt.rgba(1, 1, 1, 1.0 - audioSubListView.topFade) }
-                                            GradientStop { position: 0.06; color: Qt.rgba(1, 1, 1, 1.0 - 0.65 * audioSubListView.topFade) }
-                                            GradientStop { position: 0.11; color: "#ffffffff" }
-                                            GradientStop { position: 0.87; color: "#ffffffff" }
-                                            GradientStop { position: 0.93; color: Qt.rgba(1, 1, 1, 1.0 - 0.68 * audioSubListView.botFade) }
-                                            GradientStop { position: 0.98; color: Qt.rgba(1, 1, 1, 1.0 - audioSubListView.botFade) }
-                                            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 1.0 - audioSubListView.botFade) }
-                                        }
-                                    }
-                                }
-                            }
-
-                            delegate: GlassBox {
-                                id: sinkItemCard
-                                required property var model
-                                required property int index
-                                width: audioSubListView.width
-                                height: 64
-                                cornerRadius: 16
-                                active: model.active
-                                hovered: sinkItemMouse.containsMouse
-                                pressed: sinkItemMouse.pressed
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 12
-
-                                    GlassBadge {
-                                        badgeSize: 38
-                                        iconSize: 18
-                                        active: sinkItemCard.model.active
-                                        icon: sinkItemCard.model.icon
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: sinkItemCard.model.title
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 12
-                                            font.weight: Font.Bold
-                                            color: Theme.text
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: sinkItemCard.model.subtitle
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            color: Theme.subtext
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-
-                                    GlassBox {
-                                        implicitWidth: 78
-                                        implicitHeight: 28
-                                        Layout.preferredWidth: 78
-                                        Layout.preferredHeight: 28
-                                        cornerRadius: 14
-                                        active: sinkItemCard.model.active
-                                        hovered: sinkItemMouse.containsMouse
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: sinkItemCard.model.active ? "Active" : "Select"
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 10
-                                            font.weight: Font.Bold
-                                            color: Theme.text
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: sinkItemMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.selectAudioOutput(sinkItemCard.model.sinkName, sinkItemCard.model.sinkId);
-                                    }
-                                }
-                            }
+                    // ---------------- KEEP AWAKE EXTENDED SUB-PAGE ----------------
+                    Item {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 232
+                        opacity: ShellState.awakeExtended ? 1.0 : 0.0
+                        visible: opacity > 0.01
+                        enabled: ShellState.awakeExtended
+                        transform: Translate {
+                            id: awakeSubTrans
+                            x: ShellState.awakeExtended ? 0 : 18
+                            Behavior on x { NumberAnimation { duration: ShellState.animDur(360, 240); easing.type: ShellState.animPrimaryEase } }
                         }
+                        Behavior on opacity { NumberAnimation { duration: ShellState.animDur(280, 190); easing.type: ShellState.animPrimaryEase } }
 
-                        // Consistent Full-Width Bottom Action Button
-                        GlassBox {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 42
-                            cornerRadius: 21
-                            hovered: audioMixerMouse.containsMouse
-                            pressed: audioMixerMouse.pressed
-
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: 8
-
-                                Text {
-                                    text: "󰕾"
-                                    font.family: Theme.iconFont
-                                    font.pixelSize: 14
-                                    color: Theme.text
-                                }
-
-                                Text {
-                                    text: "Open Audio Mixer (alsamixer)"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    color: Theme.text
-                                }
-                            }
-
-                            MouseArea {
-                                id: audioMixerMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    ShellState.controlCenterOpen = false;
-                                    ShellState.launchTerminal("alsamixer");
-                                }
-                            }
+                        AwakeMenuContent {
+                            id: ccAwakeMenu
+                            anchors.fill: parent
+                            active: ShellState.controlCenterOpen && ShellState.awakeExtended
+                            showBackButton: true
+                            onBackRequested: ShellState.awakeExtended = false
                         }
                     }
                 }
@@ -3058,7 +2381,7 @@ PanelWindow {
                                 if (ShellState.centerIslandMode === "volume" || ShellState.centerIslandMode === "power" || ShellState.centerIslandMode === "notif" || ShellState.centerIslandMode === "kbLayout") {
                                     return 0.0;
                                 }
-                                if (ShellState.controlCenterOpen && panelContent.activeTab === 0 && (ShellState.networkExtended || ShellState.bluetoothExtended || ShellState.audioExtended)) {
+                                if (ShellState.controlCenterOpen && panelContent.activeTab === 0 && panelContent.isAnyQuickSubmenu) {
                                     return 0.0;
                                 }
                                 if (!ShellState.controlCenterOpen && !ShellState.mediaToastOpen && !ShellState.showMediaOnIsland) {
@@ -3081,11 +2404,15 @@ PanelWindow {
                             Behavior on width { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 265); easing.type: ShellState.animPrimaryEase } }
                             Behavior on height { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 265); easing.type: ShellState.animPrimaryEase } }
                             Behavior on artRadius { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 265); easing.type: ShellState.animPrimaryEase } }
-                            Behavior on opacity { enabled: root.visible; NumberAnimation { duration: floatingAlbumArt.targetArtOpacity < floatingAlbumArt.opacity ? ShellState.animDur(220, 140) : ShellState.animDur(280, 210); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on opacity { enabled: root.visible; NumberAnimation { duration: floatingAlbumArt.targetArtOpacity < floatingAlbumArt.opacity ? ShellState.animDur(280, 190) : ShellState.animDur(280, 210); easing.type: ShellState.animPrimaryEase } }
 
                             readonly property real combinedSpinAngle: (ShellState.albumArtSpinAngle + mediaTabView.sourceSwitchSpinAngle) % 360
 
                             transform: [
+                                Translate {
+                                    x: (ShellState.controlCenterOpen && panelContent.activeTab === 0 && panelContent.isAnyQuickSubmenu) ? -18 : 0
+                                    Behavior on x { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 240); easing.type: ShellState.animPrimaryEase } }
+                                },
                                 Scale {
                                     origin.x: floatingAlbumArt.width / 2
                                     origin.y: floatingAlbumArt.height / 2
@@ -3213,7 +2540,7 @@ PanelWindow {
                                 if (ShellState.centerIslandMode === "volume" || ShellState.centerIslandMode === "power" || ShellState.centerIslandMode === "notif" || ShellState.centerIslandMode === "kbLayout") {
                                     return 0.0;
                                 }
-                                if (ShellState.controlCenterOpen && panelContent.activeTab === 0 && (ShellState.networkExtended || ShellState.bluetoothExtended || ShellState.audioExtended)) {
+                                if (ShellState.controlCenterOpen && panelContent.activeTab === 0 && panelContent.isAnyQuickSubmenu) {
                                     return 0.0;
                                 }
                                 if (!ShellState.controlCenterOpen && !ShellState.mediaToastOpen && !ShellState.showMediaOnIsland) {
@@ -3237,11 +2564,13 @@ PanelWindow {
                             Behavior on width { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 265); easing.type: ShellState.animPrimaryEase } }
                             Behavior on titleScale { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 265); easing.type: ShellState.animPrimaryEase } }
                             Behavior on artistOpacity { enabled: root.visible; NumberAnimation { duration: floatingTrackInfo.targetArtistOpacity < floatingTrackInfo.artistOpacity ? ShellState.animDur(220, 140) : ShellState.animDur(280, 210); easing.type: ShellState.animPrimaryEase } }
-                            Behavior on infoOpacity { enabled: root.visible; NumberAnimation { duration: floatingTrackInfo.targetInfoOpacity < floatingTrackInfo.infoOpacity ? ShellState.animDur(220, 130) : ShellState.animDur(280, 210); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on infoOpacity { enabled: root.visible; NumberAnimation { duration: floatingTrackInfo.targetInfoOpacity < floatingTrackInfo.infoOpacity ? ShellState.animDur(280, 190) : ShellState.animDur(280, 210); easing.type: ShellState.animPrimaryEase } }
 
                             transform: [
                                 Translate {
+                                    x: (ShellState.controlCenterOpen && panelContent.activeTab === 0 && panelContent.isAnyQuickSubmenu) ? -18 : 0
                                     y: ShellState.trackSwitchTextOffsetY + mediaTabView.sourceSwitchOffsetY
+                                    Behavior on x { enabled: root.visible; NumberAnimation { duration: ShellState.animDur(360, 240); easing.type: ShellState.animPrimaryEase } }
                                 },
                                 Scale {
                                     origin.x: 0

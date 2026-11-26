@@ -40,11 +40,38 @@ PanelWindow {
     }
 
     property int selectedIndex: 0
+    property string confirmActionId: ""
+
+    Timer {
+        id: powerConfirmTimer
+        interval: 3400
+        repeat: false
+        onTriggered: root.confirmActionId = ""
+    }
 
     onVisibleChanged: {
-        if (visible) {
-            selectedIndex = 0;
+        selectedIndex = 0;
+        confirmActionId = "";
+        powerConfirmTimer.stop();
+    }
+
+    onSelectedIndexChanged: {
+        if (confirmActionId !== "") {
+            confirmActionId = "";
+            powerConfirmTimer.stop();
         }
+    }
+
+    function activateAction(act) {
+        if (!act) return;
+        if (act.needsConfirm && root.confirmActionId !== act.id) {
+            root.confirmActionId = act.id;
+            powerConfirmTimer.restart();
+            return;
+        }
+        root.confirmActionId = "";
+        powerConfirmTimer.stop();
+        act.action();
     }
 
     // Minimalist Monochrome Session Actions inside the Center Dynamic Island
@@ -54,6 +81,7 @@ PanelWindow {
             icon: "󰌾",
             label: "Lock",
             danger: false,
+            needsConfirm: false,
             action: function() {
                 ShellState.powerOsdOpen = false;
                 ShellState.lockScreen();
@@ -64,6 +92,7 @@ PanelWindow {
             icon: "󰒲",
             label: "Sleep",
             danger: false,
+            needsConfirm: false,
             action: function() {
                 ShellState.powerOsdOpen = false;
                 ShellState.lockScreen();
@@ -75,6 +104,7 @@ PanelWindow {
             icon: "󰑓",
             label: "Restart",
             danger: false,
+            needsConfirm: true,
             action: function() {
                 ShellState.powerOsdOpen = false;
                 Quickshell.execDetached(["systemctl", "reboot"]);
@@ -85,6 +115,7 @@ PanelWindow {
             icon: "󰐥",
             label: "Power Off",
             danger: true,
+            needsConfirm: true,
             action: function() {
                 ShellState.powerOsdOpen = false;
                 Quickshell.execDetached(["systemctl", "poweroff"]);
@@ -95,6 +126,7 @@ PanelWindow {
             icon: "󰍃",
             label: "Log Out",
             danger: false,
+            needsConfirm: true,
             action: function() {
                 ShellState.powerOsdOpen = false;
                 ShellState.dispatchHypr("hl.dsp.exit()", "exit");
@@ -163,7 +195,12 @@ PanelWindow {
         }
         Keys.onReturnPressed: {
             if (root.selectedIndex >= 0 && root.selectedIndex < root.powerActions.length) {
-                root.powerActions[root.selectedIndex].action();
+                root.activateAction(root.powerActions[root.selectedIndex]);
+            }
+        }
+        Keys.onEnterPressed: {
+            if (root.selectedIndex >= 0 && root.selectedIndex < root.powerActions.length) {
+                root.activateAction(root.powerActions[root.selectedIndex]);
             }
         }
 
@@ -183,6 +220,7 @@ PanelWindow {
 
                     readonly property bool isSelected: root.selectedIndex === btn.index
                     readonly property bool isHovered: btnMouse.containsMouse || btn.isSelected
+                    readonly property bool isConfirming: !!btn.modelData.needsConfirm && root.confirmActionId === btn.modelData.id
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -196,13 +234,15 @@ PanelWindow {
                             width: 46
                             height: 46
                             radius: 23
-                            color: (powerBtnLg.isLiquidActive && !(btn.isHovered && btn.modelData.danger))
+                            color: (powerBtnLg.isLiquidActive && !btn.isConfirming)
                                 ? "transparent"
-                                : (btn.isHovered
-                                    ? (btn.modelData.danger ? Theme.red : Theme.sliderFill)
-                                    : Theme.glassCard)
-                            border.width: (powerBtnLg.isLiquidActive || btn.isHovered) ? 0 : 1
-                            border.color: btn.isHovered
+                                : (btn.isConfirming
+                                    ? Theme.sliderFill
+                                    : (btn.isHovered
+                                        ? Theme.sliderFill
+                                        : Theme.glassCard))
+                            border.width: (powerBtnLg.isLiquidActive || btn.isHovered || btn.isConfirming) ? 0 : 1
+                            border.color: (btn.isHovered || btn.isConfirming)
                                 ? "transparent"
                                 : Theme.glassBorder
 
@@ -211,34 +251,36 @@ PanelWindow {
                                 anchors.fill: parent
                                 z: -1
                                 cornerRadius: 23
-                                visible: !(btn.isHovered && btn.modelData.danger)
-                                active: btn.isHovered && !btn.modelData.danger
+                                visible: !btn.isConfirming
+                                active: btn.isHovered && !btn.isConfirming
                             }
 
-                            scale: btnMouse.pressed ? 0.90 : (btn.isHovered ? 1.06 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                            scale: btnMouse.pressed ? 0.90 : ((btn.isHovered || btn.isConfirming) ? 1.06 : 1.0)
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                             Text {
                                 anchors.centerIn: parent
                                 text: btn.modelData.icon
                                 font.family: Theme.iconFont
                                 font.pixelSize: 19
-                                color: btn.isHovered
-                                    ? (btn.modelData.danger ? "#FFFFFF" : (powerBtnLg.isLiquidActive ? Theme.text : Theme.sliderFillFg))
-                                    : Theme.text
-                                Behavior on color { ColorAnimation { duration: 140 } }
+                                color: btn.isConfirming
+                                    ? Theme.sliderFillFg
+                                    : (btn.isHovered
+                                        ? (powerBtnLg.isLiquidActive ? Theme.text : Theme.sliderFillFg)
+                                        : Theme.text)
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
                             }
                         }
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: btn.modelData.label
+                            text: btn.isConfirming ? "Confirm?" : btn.modelData.label
                             font.family: Theme.fontFamily
                             font.pixelSize: 10
-                            font.weight: btn.isHovered ? Font.Bold : Font.Medium
-                            color: btn.isHovered ? Theme.text : Theme.subtext
-                            Behavior on color { ColorAnimation { duration: 140 } }
+                            font.weight: (btn.isHovered || btn.isConfirming) ? Font.Bold : Font.Medium
+                            color: (btn.isHovered || btn.isConfirming) ? Theme.text : Theme.subtext
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
                         }
                     }
 
@@ -248,7 +290,7 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: root.selectedIndex = btn.index
-                        onClicked: btn.modelData.action()
+                        onClicked: root.activateAction(btn.modelData)
                     }
                 }
             }

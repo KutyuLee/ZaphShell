@@ -7,7 +7,7 @@ Rectangle {
 
     property var targetScreen: null
     property bool ownsActivePanel: true
-    readonly property int notifCount: ShellState.notifServer && ShellState.notifServer.trackedNotifications ? ShellState.notifServer.trackedNotifications.values.length : 0
+    readonly property int notifCount: ShellState.notifHistoryModel.count
     readonly property bool isPillHighlighted: (root.ownsActivePanel && ShellState.notifCenterOpen) || mouseArea.containsMouse
 
     implicitWidth: 24
@@ -29,7 +29,7 @@ Rectangle {
         hovered: mouseArea.containsMouse
         onlyWhenHighlighted: true
     }
-    scale: mouseArea.pressed ? 0.90 : (mouseArea.containsMouse ? 1.06 : 1.0)
+    scale: mouseArea.pressed ? 0.92 : (mouseArea.containsMouse ? 1.05 : 1.0)
 
     Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
     Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }

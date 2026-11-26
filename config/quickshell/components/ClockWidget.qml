@@ -32,9 +32,9 @@ Rectangle {
         active: root.ownsActivePanel && ShellState.calendarOpen
     }
 
-    scale: clockMouse.pressed ? 0.94 : (clockMouse.containsMouse ? 1.03 : 1.0)
-    Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-    Behavior on color { ColorAnimation { duration: 130 } }
+    scale: clockMouse.pressed ? 0.92 : (clockMouse.containsMouse ? 1.05 : 1.0)
+    Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+    Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
     MouseArea {
         id: clockMouse

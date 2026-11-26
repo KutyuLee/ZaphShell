@@ -27,7 +27,8 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "quickshell-bar"
-    exclusiveZone: implicitHeight
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
+    exclusiveZone: 0
 
     PwObjectTracker {
         objects: [Pipewire.defaultAudioSink]
@@ -148,10 +149,20 @@ PanelWindow {
             + (ShellState.showDebugButton ? (10 + weatherDebugBtn.Layout.preferredWidth) : 0)
             + (scratchpadsWidget.count > 0 ? (10 + scratchpadsWidget.targetWidth) : 0) + 28
     )
+    property real smoothLeftW: calcLeftW
+    Behavior on smoothLeftW { NumberAnimation { duration: ShellState.animDur(320, 220); easing.type: ShellState.animPrimaryEase } }
     readonly property real calcCenterW: root.hasIslandMedia ? Math.max(96, activeCenterContentW + 28) : Math.max(76, activeCenterContentW + 22)
     property real smoothCenterW: calcCenterW
     Behavior on smoothCenterW { NumberAnimation { duration: ShellState.animDur(340, 240); easing.type: ShellState.animPrimaryEase } }
-    readonly property real calcRightW: Math.max(248, rightRow.implicitWidth + 28)
+    readonly property real calcRightW: Math.max(
+        248,
+        systemTrayWidget.targetSlotWidth
+            + awakeBtn.targetSlotWidth
+            + staticRightRow.implicitWidth
+            + 28
+    )
+    property real smoothRightW: calcRightW
+    Behavior on smoothRightW { NumberAnimation { duration: ShellState.animDur(320, 220); easing.type: ShellState.animPrimaryEase } }
 
     function syncMonitorWidths() {
         ShellState.setSecondaryBarWidths(root.screenName, calcLeftW, calcCenterW, calcRightW, leftRow.launcherSlotX);
@@ -168,10 +179,11 @@ PanelWindow {
         targetScreen: root.screen
         sceneWidth: root.screenW
         sceneHeight: root.screenH
-        active: ShellState.liquidGlassEnabled && (barContent.anyLeftBarPillHighlighted || (rightIslandHeaderBox.visible && rightIslandHeaderBox.anyRightPillHighlighted))
+        active: ShellState.liquidGlassEnabled && (barContent.anyLeftBarPillHighlighted || (rightIslandHeaderBox.visible && rightIslandHeaderBox.anyRightPillHighlighted && !rightIslandHeaderBox.useWeatherSkyGlass))
     }
 
-    // Offscreen synced weather sky feeding WeatherWidget's crossfade glass layer while Weather is open or fading out
+    // Offscreen synced weather sky feeding right-bar Liquid Glass pills while Weather is open or fading out
+    // Fixed to targetWeatherWidth x (barHeight + weatherMaxHeight) so the FBO texture is never reallocated mid-animation
     Item {
         width: 0
         height: 0
@@ -182,8 +194,8 @@ PanelWindow {
             id: barWeatherSkyScene
             x: 0
             y: 0
-            width: Math.max(1, ShellState.rightIslandWidth)
-            height: Math.max(1, ShellState.rightIslandHeight)
+            width: Math.max(1, ShellState.targetWeatherWidth)
+            height: Math.max(1, Theme.barHeight + Theme.weatherMaxHeight)
         }
     }
 
@@ -200,6 +212,13 @@ PanelWindow {
     // Transparent widget container — the 3 morphing island capsules are painted seamlessly by ScreenFrame.qml
     Item {
         anchors.fill: parent
+        enabled: !ShellState.startupShellHidden
+        opacity: ShellState.startupShellHidden ? 0.0 : 1.0
+        Behavior on opacity { NumberAnimation { duration: 720; easing.type: Easing.InOutCubic } }
+        transform: Translate {
+            y: ShellState.startupShellHidden ? -18 : 0
+            Behavior on y { NumberAnimation { duration: 760; easing.type: Easing.OutQuart } }
+        }
 
         // 3-Island Bar Content Area
         Item {
@@ -213,7 +232,7 @@ PanelWindow {
             readonly property real liquidTexHeight: root.screenH
             readonly property real liquidLayoutRev: (root.ownsActivePanel
                 ? (ShellState.leftIslandWidth + ShellState.rightIslandWidth + ShellState.centerIslandWidth)
-                : (root.calcLeftW + root.calcCenterW + root.calcRightW))
+                : (root.smoothLeftW + root.smoothCenterW + root.smoothRightW))
                 + (ShellState.showDebugButton ? 1000.0 : 0.0)
                 + (ShellState.secondaryFullBar ? 2000.0 : 0.0)
             readonly property bool anyLeftBarPillHighlighted: launcherBtn.isPillHighlighted
@@ -231,13 +250,13 @@ PanelWindow {
                 id: leftIslandHeaderBox
                 anchors.left: parent.left
                 anchors.top: parent.top
-                width: root.ownsActivePanel ? ShellState.leftIslandWidth : root.calcLeftW
+                width: root.ownsActivePanel ? ShellState.leftIslandWidth : root.smoothLeftW
                 height: Theme.barHeight
+                clip: true
 
                 RowLayout {
                     id: leftRow
-                    anchors.left: parent.left
-                    anchors.leftMargin: 14
+                    anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
 
@@ -271,7 +290,7 @@ PanelWindow {
                                 : (isDebugActive
                                     ? Theme.glassSurfaceActive
                                     : (weatherDebugMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")))
-                        scale: weatherDebugMouse.pressed ? 0.90 : (weatherDebugMouse.containsMouse ? 1.05 : 1.0)
+                        scale: weatherDebugMouse.pressed ? 0.92 : (weatherDebugMouse.containsMouse ? 1.05 : 1.0)
 
                         LiquidGlassSurface {
                             id: dbgBtnLg
@@ -283,8 +302,8 @@ PanelWindow {
                             onlyWhenHighlighted: true
                         }
 
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                         Text {
                             anchors.centerIn: parent
@@ -292,7 +311,14 @@ PanelWindow {
                             font.family: Theme.iconFont
                             font.pixelSize: 13
                             color: (weatherDebugBtn.isDebugActive || weatherDebugMouse.containsMouse) ? Theme.accent : Theme.subtext
-                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                            layer.enabled: ShellState.liquidGlassEnabled
+                            layer.effect: DropShadow {
+                                verticalOffset: 1
+                                radius: 4
+                                samples: 9
+                                color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                            }
                         }
 
                         MouseArea {
@@ -565,46 +591,71 @@ PanelWindow {
                 visible: root.isMainMonitor || ShellState.secondaryFullBar
                 readonly property bool liquidGlassHost: true
                 readonly property bool weatherSkyActive: root.ownsActivePanel && (ShellState.weatherOpen || ShellState.weatherSkyProgress > 0.005)
+                readonly property bool useWeatherSkyGlass: weatherSkyActive && ShellState.weatherSkyProgress > 0.25
                 readonly property bool anyRightPillHighlighted: systemTrayWidget.isPillHighlighted
+                    || awakeBtn.isPillHighlighted
+                    || networkBtn.isPillHighlighted
+                    || audioBtn.isPillHighlighted
                     || weatherWidget.isPillHighlighted
                     || clockWidget.isPillHighlighted
                     || notifBtn.isPillHighlighted
-                readonly property var liquidSource: barCap.textureSource
-                readonly property bool liquidSourceReady: barCap.ready
-                readonly property real liquidOriginX: 0
-                readonly property real liquidOriginY: 0
-                readonly property real liquidTexWidth: root.screenW
-                readonly property real liquidTexHeight: root.screenH
+                readonly property var liquidSource: useWeatherSkyGlass ? rightWeatherSkySource : barCap.textureSource
+                readonly property bool liquidSourceReady: useWeatherSkyGlass ? true : barCap.ready
+                readonly property real liquidOriginX: useWeatherSkyGlass ? -(barContent.x + rightIslandHeaderBox.x) : 0
+                readonly property real liquidOriginY: useWeatherSkyGlass ? -Theme.barTopGap : 0
+                readonly property real liquidTexWidth: useWeatherSkyGlass ? Math.max(1, barWeatherSkyScene.width) : root.screenW
+                readonly property real liquidTexHeight: useWeatherSkyGlass ? Math.max(1, barWeatherSkyScene.height) : root.screenH
                 readonly property real liquidLayoutRev: (root.ownsActivePanel
                     ? (ShellState.rightIslandWidth + ShellState.rightIslandHeight * 3.0)
-                    : root.calcRightW)
+                    : root.smoothRightW)
                     + (weatherSkyActive ? 1000.0 : 0.0)
+                    + (useWeatherSkyGlass ? 4000.0 : 0.0)
                     + (ShellState.secondaryFullBar ? 2000.0 : 0.0)
 
                 anchors.right: parent.right
                 anchors.top: parent.top
-                width: root.ownsActivePanel ? ShellState.rightIslandWidth : root.calcRightW
+                width: root.ownsActivePanel ? ShellState.rightIslandWidth : root.smoothRightW
                 height: Theme.barHeight
+                clip: true
 
-                RowLayout {
+                Row {
                     id: rightRow
-                    anchors.right: parent.right
-                    anchors.rightMargin: 14
+                    anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 12
+                    spacing: 0
 
-                    SystemTrayWidget { id: systemTrayWidget; targetScreen: root.screen }
-                    WeatherWidget {
-                        id: weatherWidget
+                    SystemTrayWidget {
+                        id: systemTrayWidget
+                        anchors.verticalCenter: parent.verticalCenter
+                        targetScreen: root.screen
+                    }
+
+                    AwakeButton {
+                        id: awakeBtn
+                        anchors.verticalCenter: parent.verticalCenter
                         targetScreen: root.screen
                         ownsActivePanel: root.ownsActivePanel
-                        skySource: rightWeatherSkySource
-                        skyOriginX: -(barContent.x + rightIslandHeaderBox.x)
-                        skyOriginY: -Theme.barTopGap
                     }
-                    BatteryWidget {}
-                    ClockWidget { id: clockWidget; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
-                    NotificationButton { id: notifBtn; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
+
+                    RowLayout {
+                        id: staticRightRow
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 10
+
+                        NetworkButton { id: networkBtn; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
+                        AudioButton { id: audioBtn; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
+                        WeatherWidget {
+                            id: weatherWidget
+                            targetScreen: root.screen
+                            ownsActivePanel: root.ownsActivePanel
+                            skySource: rightWeatherSkySource
+                            skyOriginX: -(barContent.x + rightIslandHeaderBox.x)
+                            skyOriginY: -Theme.barTopGap
+                        }
+                        BatteryWidget {}
+                        ClockWidget { id: clockWidget; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
+                        NotificationButton { id: notifBtn; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
+                    }
                 }
             }
         }

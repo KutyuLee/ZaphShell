@@ -187,16 +187,16 @@ Rectangle {
             target: slot
             property: "animW"
             to: slot.targetW
-            duration: 180
-            easing.type: Easing.OutCubic
+            duration: ShellState.animDur(220, 150)
+            easing.type: ShellState.animPrimaryEase
         }
         NumberAnimation {
             id: resizeHAnim
             target: slot
             property: "animH"
             to: slot.targetH
-            duration: 180
-            easing.type: Easing.OutCubic
+            duration: ShellState.animDur(220, 150)
+            easing.type: ShellState.animPrimaryEase
         }
     }
 
@@ -205,7 +205,7 @@ Rectangle {
     y: Theme.barBottomY + 4
     width: Math.max(1, animW)
     height: Math.max(1, animH)
-    radius: Math.min(width / 2, height / 2, 22)
+    radius: Math.min(width / 2, height / 2, 26)
     color: "transparent"
     border.width: 0
 
@@ -231,7 +231,7 @@ Rectangle {
         screenW: slot.width
         screenH: slot.height
         cornerRadius: slot.radius
-        bevelWidth: 0.16
+        bevelWidth: 0.18
     }
 
     Item {

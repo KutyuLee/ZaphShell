@@ -65,7 +65,7 @@ if [ -z "$MODE" ]; then
 fi
 
 echo -e "${BOLD}====================================================${RESET}"
-echo -e "${BOLD}           ZaphShell Installer (v0.3.2)           ${RESET}"
+echo -e "${BOLD}           ZaphShell Installer (v0.4.0)           ${RESET}"
 echo -e "${BOLD}====================================================${RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -82,6 +82,7 @@ DEP_CMDS=(
     "cliphist"
     "playerctl"
     "wpctl"
+    "pactl"
     "parec"
     "ffmpeg"
     "nmcli"
@@ -89,6 +90,7 @@ DEP_CMDS=(
     "grim"
     "slurp"
     "jq"
+    "curl"
     "python3"
     "notify-send"
 )
@@ -102,6 +104,7 @@ DEP_PKGS=(
     "cliphist"
     "playerctl"
     "wireplumber"
+    "libpulse"
     "pipewire-pulse"
     "ffmpeg"
     "networkmanager"
@@ -109,6 +112,7 @@ DEP_PKGS=(
     "grim"
     "slurp"
     "jq"
+    "curl"
     "python"
     "libnotify"
 )
@@ -124,9 +128,9 @@ for i in "${!DEP_CMDS[@]}"; do
 done
 
 if command -v pacman >/dev/null 2>&1; then
-    for font_pkg in adwaita-fonts ttf-jetbrains-mono-nerd; do
-        if ! pacman -Qq "$font_pkg" >/dev/null 2>&1; then
-            MISSING_PKGS+=("$font_pkg")
+    for req_pkg in qt6-5compat adwaita-fonts ttf-jetbrains-mono-nerd; do
+        if ! pacman -Qq "$req_pkg" >/dev/null 2>&1; then
+            MISSING_PKGS+=("$req_pkg")
         fi
     done
 fi
@@ -415,11 +419,12 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>
 Description=ZaphShell (Quickshell)
 PartOf=graphical-session.target
 After=graphical-session.target
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=${QS_BIN} --no-duplicate
 KillMode=process
-Restart=on-failure
+Restart=always
 RestartSec=1
 
 [Install]

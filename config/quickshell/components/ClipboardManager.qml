@@ -85,7 +85,18 @@ IslandFloatPanel {
         root.filterClips();
     }
 
+    property bool confirmClearAll: false
+
+    Timer {
+        id: clearConfirmTimer
+        interval: 3000
+        repeat: false
+        onTriggered: root.confirmClearAll = false
+    }
+
     function clearAllClips() {
+        root.confirmClearAll = false;
+        clearConfirmTimer.stop();
         Quickshell.execDetached([ShellState.script("clipboard.sh"), "wipe"]);
         root.allClips = [];
         applyFilteredClips([]);
@@ -95,6 +106,8 @@ IslandFloatPanel {
     Connections {
         target: ShellState
         function onClipboardOpenChanged() {
+            root.confirmClearAll = false;
+            clearConfirmTimer.stop();
             if (ShellState.clipboardOpen) {
                 searchInput.text = "";
                 root.refreshClips();
@@ -165,24 +178,28 @@ IslandFloatPanel {
 
                 Item { Layout.fillWidth: true }
 
-                // Clear History Button
+                // Clear History Button (2-step confirmation)
                 Rectangle {
                     visible: root.allClips.length > 0
                     implicitWidth: clearRow.implicitWidth + 14
-                    implicitHeight: 24
-                    radius: 12
-                    color: clipClearLg.isLiquidActive ? "transparent" : (clearMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard)
-                    border.width: clipClearLg.isLiquidActive ? 0 : 1
-                    border.color: Theme.glassBorder
+                    implicitHeight: 26
+                    radius: 13
+                    color: root.confirmClearAll
+                        ? Theme.glassSurfaceActive
+                        : (clipClearLg.isLiquidActive ? "transparent" : (clearMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard))
+                    border.width: (root.confirmClearAll || !clipClearLg.isLiquidActive) ? 1 : 0
+                    border.color: root.confirmClearAll ? Theme.glassHighlight : Theme.glassBorder
                     scale: clearMouse.pressed ? 0.94 : (clearMouse.containsMouse ? 1.03 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: ShellState.animPrimaryEase } }
+                    Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
                     Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                    Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                     LiquidGlassSurface {
                         id: clipClearLg
                         anchors.fill: parent
                         z: -1
-                        cornerRadius: 12
+                        cornerRadius: 13
+                        active: root.confirmClearAll
                         hovered: clearMouse.containsMouse
                     }
 
@@ -195,14 +212,14 @@ IslandFloatPanel {
                             text: "󰆴"
                             font.family: Theme.iconFont
                             font.pixelSize: 11
-                            color: Theme.red
+                            color: (root.confirmClearAll || clearMouse.containsMouse) ? Theme.text : Theme.subtext
                         }
                         Text {
-                            text: "Clear All"
+                            text: root.confirmClearAll ? "Confirm?" : "Clear All"
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
-                            font.weight: Font.Medium
-                            color: Theme.subtext
+                            font.weight: root.confirmClearAll ? Font.Bold : Font.Medium
+                            color: (root.confirmClearAll || clearMouse.containsMouse) ? Theme.text : Theme.subtext
                         }
                     }
 
@@ -211,27 +228,38 @@ IslandFloatPanel {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.clearAllClips()
+                        onClicked: {
+                            if (root.confirmClearAll) {
+                                root.clearAllClips();
+                            } else {
+                                root.confirmClearAll = true;
+                                clearConfirmTimer.restart();
+                            }
+                        }
                     }
                 }
 
                 // Close Button
                 Rectangle {
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    radius: 12
-                    color: closeMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                    scale: closeMouse.pressed ? 0.88 : (closeMouse.containsMouse ? 1.08 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                    Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    radius: 13
+                    color: closeMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                    border.width: 1
+                    border.color: closeMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                    scale: closeMouse.pressed ? 0.90 : (closeMouse.containsMouse ? 1.05 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                    Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                    Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                     Text {
                         anchors.centerIn: parent
-                        text: "󰅖"
-                        font.family: Theme.iconFont
-                        font.pixelSize: 13
+                        text: "✕"
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
                         color: closeMouse.containsMouse ? Theme.text : Theme.subtext
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                     }
 
                     MouseArea {
@@ -333,7 +361,7 @@ IslandFloatPanel {
 
                     width: clipList.width
                     implicitHeight: 46
-                    radius: 12
+                    radius: 18
                     color: clipCardLg.isLiquidActive ? "transparent" : (clipCard.isHovered ? Theme.glassSurfaceHover : (clipCard.isSelected ? Theme.glassSurfaceActive : Theme.glassCard))
                     border.width: clipCardLg.isLiquidActive ? 0 : 1
                     border.color: clipCard.isSelected ? Theme.glassHighlight : (clipCard.isHovered ? Theme.glassCardBorder : Theme.glassBorder)
@@ -349,13 +377,13 @@ IslandFloatPanel {
                         anchors.leftMargin: 1
                         anchors.rightMargin: 1
                         z: -1
-                        cornerRadius: 12
+                        cornerRadius: 18
                         active: clipCard.isSelected
                         hovered: clipCard.isHovered
                     }
 
                     property real pressScale: cardMouse.pressed ? 0.98 : 1.0
-                    Behavior on pressScale { NumberAnimation { duration: 110; easing.type: ShellState.animPrimaryEase } }
+                    Behavior on pressScale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
                     transform: Scale {
                         origin.x: clipCard.width / 2
                         origin.y: clipCard.height / 2
@@ -390,7 +418,7 @@ IslandFloatPanel {
                                 text: clipCard.clipData.isImage ? "󰋩" : "󰦨"
                                 font.family: Theme.iconFont
                                 font.pixelSize: 14
-                                color: clipCard.clipData.isImage ? "#ecc94b" : Theme.subtext
+                                color: Theme.subtext
                             }
                         }
 
@@ -451,8 +479,8 @@ IslandFloatPanel {
                                 text: "󰆴"
                                 font.family: Theme.iconFont
                                 font.pixelSize: 12
-                                color: delMouse.containsMouse ? Theme.red : Theme.subtext
-                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                                color: delMouse.containsMouse ? Theme.text : Theme.subtext
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                             }
 
                             MouseArea {
@@ -533,7 +561,7 @@ IslandFloatPanel {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             visible: !searchInput.text && !searchInput.inputMethodComposing
-                            text: "Type to search clips... (Enter to paste, Del to remove)"
+                            text: "Type to search clips... (Enter to paste, Shift+Del to remove)"
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
                             color: Theme.textDim
@@ -580,7 +608,8 @@ IslandFloatPanel {
                         }
 
                         Keys.onDeletePressed: event => {
-                            if (root.filteredClips.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.filteredClips.length) {
+                            if ((searchInput.text.length === 0 || (event.modifiers & Qt.ShiftModifier))
+                                && root.filteredClips.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.filteredClips.length) {
                                 root.deleteClip(root.filteredClips[root.selectedIndex], root.selectedIndex);
                                 event.accepted = true;
                             }
@@ -598,18 +627,22 @@ IslandFloatPanel {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
                         radius: 10
-                        color: clearSearchMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                        scale: clearSearchMouse.pressed ? 0.88 : (clearSearchMouse.containsMouse ? 1.08 : 1.0)
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                        color: clearSearchMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                        border.width: 1
+                        border.color: clearSearchMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                        scale: clearSearchMouse.pressed ? 0.90 : (clearSearchMouse.containsMouse ? 1.05 : 1.0)
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                        Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                         Text {
                             anchors.centerIn: parent
-                            text: "󰅖"
-                            font.family: Theme.iconFont
-                            font.pixelSize: 11
+                            text: "✕"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 9
+                            font.weight: Font.DemiBold
                             color: clearSearchMouse.containsMouse ? Theme.text : Theme.subtext
-                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                         }
 
                         MouseArea {

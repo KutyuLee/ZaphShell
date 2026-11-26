@@ -49,8 +49,8 @@ Rectangle {
         readonly property bool liquidSourceReady: root.skySource !== null
         readonly property real liquidOriginX: root.skyOriginX
         readonly property real liquidOriginY: root.skyOriginY
-        readonly property real liquidTexWidth: Math.max(1, ShellState.rightIslandWidth)
-        readonly property real liquidTexHeight: Math.max(1, ShellState.rightIslandHeight)
+        readonly property real liquidTexWidth: Math.max(1, ShellState.targetWeatherWidth)
+        readonly property real liquidTexHeight: Math.max(1, Theme.barHeight + Theme.weatherMaxHeight)
         readonly property real liquidLayoutRev: ShellState.rightIslandWidth + ShellState.rightIslandHeight * 3.0
 
         LiquidGlassSurface {
@@ -66,10 +66,10 @@ Rectangle {
         }
     }
 
-    scale: weatherMouse.pressed ? 0.94 : (weatherMouse.containsMouse ? 1.03 : 1.0)
-    Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-    Behavior on color { ColorAnimation { duration: 140 } }
-    Behavior on border.color { ColorAnimation { duration: 140 } }
+    scale: weatherMouse.pressed ? 0.92 : (weatherMouse.containsMouse ? 1.05 : 1.0)
+    Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+    Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+    Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
     RowLayout {
         id: weatherRow

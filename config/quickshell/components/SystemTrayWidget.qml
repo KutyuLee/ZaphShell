@@ -12,33 +12,45 @@ Rectangle {
     readonly property var trayItems: (SystemTray.items && SystemTray.items.values) ? SystemTray.items.values : []
     property int hoveredCount: 0
     readonly property bool isPillHighlighted: hoveredCount > 0
+    readonly property bool hasItems: trayItems.length > 0
+    readonly property real trailGap: 10
+    readonly property real targetSlotWidth: hasItems ? (trayRow.implicitWidth + trailGap) : 0
 
-    visible: trayItems.length > 0
+    property bool initialized: false
+    property real animatedSlotWidth: 0
+    Component.onCompleted: {
+        animatedSlotWidth = targetSlotWidth;
+        initialized = true;
+    }
+    onTargetSlotWidthChanged: {
+        if (!initialized) {
+            animatedSlotWidth = targetSlotWidth;
+            return;
+        }
+        trayWidthAnim.stop();
+        trayWidthAnim.to = targetSlotWidth;
+        trayWidthAnim.restart();
+    }
+
+    NumberAnimation {
+        id: trayWidthAnim
+        target: root
+        property: "animatedSlotWidth"
+        duration: ShellState.animDur(320, 220)
+        easing.type: ShellState.animPrimaryEase
+    }
+
+    width: animatedSlotWidth
+    implicitWidth: animatedSlotWidth
+    height: 26
     implicitHeight: 26
-    implicitWidth: trayItems.length > 0 ? trayRow.implicitWidth : 0
+    clip: true
+    opacity: hasItems ? 1.0 : 0.0
+    Behavior on opacity { NumberAnimation { duration: ShellState.animDur(260, 180); easing.type: ShellState.animPrimaryEase } }
+    visible: animatedSlotWidth > 0.25 || opacity > 0.01
     radius: 0
     color: "transparent"
     border.width: 0
-
-    function focusWindow(item) {
-        if (!item) return;
-        const rawId = (item.id || "").toLowerCase();
-        const rawTitle = (item.title || "").toLowerCase();
-        let appName = "";
-        if (rawId.includes("discord") || rawTitle.includes("discord")) appName = "discord";
-        else if (rawId.includes("antigravity") || rawTitle.includes("antigravity")) appName = "antigravity";
-        else if (rawId.includes("steam") || rawTitle.includes("steam")) appName = "steam";
-        else if (rawId.includes("spotify") || rawTitle.includes("spotify")) appName = "spotify";
-        else if (rawId.includes("slack") || rawTitle.includes("slack")) appName = "slack";
-        else if (rawId.includes("telegram") || rawTitle.includes("telegram")) appName = "telegram";
-        else if (item.id && item.id.length > 0) {
-            appName = item.id.split(/[-_]/)[0].toLowerCase();
-        }
-
-        if (appName) {
-            ShellState.dispatchHypr("hl.dsp.focus({ window = 'class:" + appName + "' })", "focuswindow class:" + appName);
-        }
-    }
 
     function openTrayMenu(trayBox, item) {
         if (!item) return;
@@ -57,7 +69,8 @@ Rectangle {
 
     Row {
         id: trayRow
-        anchors.centerIn: parent
+        x: 0
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 4
 
         Repeater {
@@ -127,7 +140,6 @@ Rectangle {
                                 root.openTrayMenu(trayBox, item);
                             } else {
                                 item.activate();
-                                root.focusWindow(item);
                             }
                         }
                     }

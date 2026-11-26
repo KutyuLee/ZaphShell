@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import "."
 import "./components"
@@ -70,23 +71,35 @@ ShellRoot {
             ShellState.networkExtended = true;
             ShellState.bluetoothExtended = false;
             ShellState.audioExtended = false;
+            ShellState.awakeExtended = false;
         }
         function showBluetoothSubmenu() {
             ShellState.ccActiveTab = 0;
             ShellState.bluetoothExtended = true;
             ShellState.networkExtended = false;
             ShellState.audioExtended = false;
+            ShellState.awakeExtended = false;
         }
         function showAudioSubmenu() {
             ShellState.ccActiveTab = 0;
             ShellState.audioExtended = true;
             ShellState.networkExtended = false;
             ShellState.bluetoothExtended = false;
+            ShellState.awakeExtended = false;
+        }
+        function showAwakeSubmenu() {
+            ShellState.ccActiveTab = 0;
+            ShellState.awakeExtended = true;
+            ShellState.networkExtended = false;
+            ShellState.bluetoothExtended = false;
+            ShellState.audioExtended = false;
+            ShellState.controlCenterOpen = true;
         }
         function closeSubmenus() {
             ShellState.networkExtended = false;
             ShellState.bluetoothExtended = false;
             ShellState.audioExtended = false;
+            ShellState.awakeExtended = false;
         }
         function togglePowerMenu() {
             ShellState.togglePowerOsd();
@@ -97,6 +110,27 @@ ShellRoot {
         function toggleClipboard() {
             ShellState.toggleClipboard();
         }
+        function toggleEmojiPicker() {
+            ShellState.toggleEmojiPicker();
+        }
+        function toggleAudioPanel() {
+            ShellState.toggleAudioPanel();
+        }
+        function toggleNetworkPanel() {
+            ShellState.toggleNetworkPanel();
+        }
+        function toggleAwakePanel() {
+            ShellState.toggleAwakePanel();
+        }
+        function toggleOverview() {
+            ShellState.toggleOverview();
+        }
+        function nextOverview() {
+            ShellState.cycleOverview(1);
+        }
+        function prevOverview() {
+            ShellState.cycleOverview(-1);
+        }
         function toggleCheatSheet() {
             ShellState.toggleCheatSheet();
         }
@@ -104,12 +138,14 @@ ShellRoot {
             ShellState.toggleSettings();
         }
         function showScratchpadSettings() {
-            ShellState.settingsTab = 4;
+            ShellState.settingsTab = 8;
             ShellState.settingsOpen = true;
         }
         function showGeneralSettings() {
-            ShellState.settingsTab = 0;
-            ShellState.settingsOpen = true;
+            ShellState.openSettingsTab(9);
+        }
+        function showAboutSettings() {
+            ShellState.openSettingsTab(10);
         }
         function nextKeyboardLayout() {
             ShellState.nextKeyboardLayout();
@@ -172,6 +208,25 @@ ShellRoot {
     readonly property var activeScreen: getActiveScreen()
     readonly property var activeBarWindow: barWindowMap[ShellState.activeMonitorName] || mainBarWindow
 
+    // Dedicated invisible exclusive-zone reserver per screen (keeps Bar pinned at y=0 via ExclusionMode.Ignore so icons can never drift below ScreenFrame on startup)
+    Variants {
+        model: Quickshell.screens
+        delegate: Component {
+            PanelWindow {
+                required property var modelData
+                screen: modelData
+                anchors { top: true; left: true; right: true }
+                margins { top: 0; left: 0; right: 0 }
+                implicitHeight: Theme.barBottomY
+                color: "transparent"
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.namespace: "quickshell-bar-reserve"
+                exclusiveZone: implicitHeight
+                mask: Region {}
+            }
+        }
+    }
+
     // Connected Caelestia Top Bar across screens (sits above ScreenFrame)
     Variants {
         model: Quickshell.screens
@@ -205,6 +260,12 @@ ShellRoot {
         }
     }
 
+
+    // Fullscreen Overlay ScreenFrame backdrop (mapped BEFORE all Overlay panels so expanded panel borders & backgrounds stay visible above fullscreen windows!)
+    ScreenFrame {
+        overlayMode: true
+        screen: root.activeScreen
+    }
 
     // Liquid Morphing App Launcher floating out of Center Dynamic Island (active monitor)
     AppLauncher {
@@ -243,6 +304,11 @@ ShellRoot {
         screen: root.activeScreen
     }
 
+    // Liquid Morphing Dynamic Island Emoji Picker (active monitor)
+    EmojiPicker {
+        screen: root.activeScreen
+    }
+
     // On-screen Floating Notification Popups (active monitor)
     NotificationPopup {
         screen: root.activeScreen
@@ -262,6 +328,24 @@ ShellRoot {
 
     // Top-Right Liquid Morphing Calendar Dropdown (active monitor)
     CalendarPanel {
+        screen: root.activeScreen
+        barWindow: root.activeBarWindow
+    }
+
+    // Top-Right Liquid Morphing Audio Mixer Dropdown (active monitor)
+    AudioPanel {
+        screen: root.activeScreen
+        barWindow: root.activeBarWindow
+    }
+
+    // Top-Right Liquid Morphing Network Telemetry & Connections Dropdown (active monitor)
+    NetworkPanel {
+        screen: root.activeScreen
+        barWindow: root.activeBarWindow
+    }
+
+    // Top-Right Liquid Morphing Keep-Awake Timer & Controls Dropdown (active monitor)
+    AwakePanel {
         screen: root.activeScreen
         barWindow: root.activeBarWindow
     }
@@ -286,6 +370,22 @@ ShellRoot {
     // Simplistic Shell Settings Modal Dialog (active monitor)
     SettingsModal {
         screen: root.activeScreen
+    }
+
+    // Login Startup Animation & Debug Preview Overlay
+    StartupSplash {
+        screen: root.activeScreen
+    }
+
+    // Fullscreen Blurred-Wallpaper Workspace Overview across all screens (Alt+Tab)
+    Variants {
+        model: Quickshell.screens
+        delegate: Component {
+            WorkspaceOverview {
+                required property var modelData
+                screen: modelData
+            }
+        }
     }
 
     // Minimalist Apple/GNOME Lock Screen across all screens

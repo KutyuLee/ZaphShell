@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell.Services.UPower
 import ".."
 
@@ -12,7 +13,7 @@ Rectangle {
     readonly property bool isCharging: dev && dev.state === UPowerDeviceState.Charging
 
     visible: hasBattery
-    implicitHeight: 20
+    implicitHeight: 24
     implicitWidth: hasBattery ? row.implicitWidth : 0
     color: "transparent"
     border.width: 0
@@ -31,16 +32,19 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 5
+        layer.enabled: ShellState.liquidGlassEnabled
+        layer.effect: DropShadow {
+            verticalOffset: 1
+            radius: 4
+            samples: 9
+            color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+        }
 
         Text {
             text: root.getBatteryIcon()
             font.family: Theme.iconFont
             font.pixelSize: 14
-            color: {
-                if (root.isCharging) return Theme.green;
-                if (root.percent <= 20) return Theme.red;
-                return Theme.text;
-            }
+            color: root.isCharging ? Theme.accent : (root.percent <= 20 ? Theme.textDim : Theme.text)
         }
 
         Text {

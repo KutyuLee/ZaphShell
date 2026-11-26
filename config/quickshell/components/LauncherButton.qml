@@ -34,9 +34,9 @@ Item {
     }
 
     scale: (!root.ownsActivePanel || !archIcon.handedOff)
-        ? (mouseArea.pressed ? 0.90 : (root.isPillHighlighted ? 1.05 : 1.0))
+        ? (mouseArea.pressed ? 0.92 : (root.isPillHighlighted ? 1.05 : 1.0))
         : 1.0
-    Behavior on scale { NumberAnimation { duration: ShellState.animDur(200, 140); easing.type: ShellState.animPrimaryEase } }
+    Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
 
     Text {
         id: archIcon

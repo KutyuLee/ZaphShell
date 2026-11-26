@@ -38,8 +38,6 @@ PanelWindow {
     visible: h > 0.5 && isActiveRight
     mask: Region { item: weatherContent }
 
-    property bool hasEnteredPanel: false
-
     function iconColorFor(iconStr, descStr) {
         const d = (descStr || "").toLowerCase();
         const ic = iconStr || "";
@@ -61,10 +59,6 @@ PanelWindow {
 
     Connections {
         target: ShellState
-        function onWeatherOpenChanged() {
-            root.hasEnteredPanel = false;
-            closeDelayTimer.stop();
-        }
         function onWeatherForecastChanged() {
             trendCanvas.requestPaint();
         }
@@ -83,7 +77,7 @@ PanelWindow {
         Keys.onEscapePressed: ShellState.weatherOpen = false
     }
 
-    // Offscreen synced weather sky texture feeding Liquid Glass cards & refresh button (main sky background stays untouched)
+    // Offscreen synced weather sky texture feeding Liquid Glass cards & refresh button (fixed target size avoids per-frame FBO reallocation)
     Item {
         width: 0
         height: 0
@@ -94,8 +88,8 @@ PanelWindow {
             id: weatherSkyScene
             x: 0
             y: 0
-            width: Math.max(1, ShellState.rightIslandWidth)
-            height: Math.max(1, ShellState.rightIslandHeight)
+            width: Math.max(1, root.targetW)
+            height: Math.max(1, Theme.barHeight + root.targetH)
 
             WeatherSkyBackdrop {
                 anchors.fill: parent
@@ -121,8 +115,8 @@ PanelWindow {
         readonly property bool liquidSourceReady: ShellState.liquidGlassEnabled && root.visible
         readonly property real liquidOriginX: -x
         readonly property real liquidOriginY: Theme.barHeight
-        readonly property real liquidTexWidth: Math.max(1, ShellState.rightIslandWidth)
-        readonly property real liquidTexHeight: Math.max(1, ShellState.rightIslandHeight)
+        readonly property real liquidTexWidth: Math.max(1, weatherSkyScene.width)
+        readonly property real liquidTexHeight: Math.max(1, weatherSkyScene.height)
         readonly property int liquidLayoutRev: Math.round(ShellState.rightIslandWidth + ShellState.smoothRightIslandHeight * 3 + ShellState.rightIslandDeformScaleY * 1000)
 
         x: root.width - root.rightOffset - ShellState.rightIslandWidth
@@ -130,29 +124,6 @@ PanelWindow {
         width: Math.max(1, ShellState.rightIslandWidth)
         height: Math.max(1, root.h)
         clip: true
-
-        HoverHandler {
-            id: panelHover
-            onHoveredChanged: {
-                if (hovered) {
-                    root.hasEnteredPanel = true;
-                    closeDelayTimer.stop();
-                } else if (ShellState.weatherOpen && root.hasEnteredPanel && !ShellState.weatherDebugOpen) {
-                    closeDelayTimer.restart();
-                }
-            }
-        }
-
-        Timer {
-            id: closeDelayTimer
-            interval: 280
-            repeat: false
-            onTriggered: {
-                if (!panelHover.hovered && root.hasEnteredPanel && !ShellState.weatherDebugOpen) {
-                    ShellState.weatherOpen = false;
-                }
-            }
-        }
 
         Item {
             id: scaledBody
@@ -319,7 +290,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 92
                     Layout.maximumHeight: 92
-                    radius: 18
+                    radius: 20
                     color: wHourlyLg.isLiquidActive ? "transparent" : Qt.rgba(1.0, 1.0, 1.0, 0.09)
                     border.color: Qt.rgba(1.0, 1.0, 1.0, 0.16)
                     border.width: wHourlyLg.isLiquidActive ? 0 : 1
@@ -328,7 +299,7 @@ PanelWindow {
                         id: wHourlyLg
                         anchors.fill: parent
                         z: -1
-                        cornerRadius: 18
+                        cornerRadius: 20
                         frost: 0.55
                         restTint: Qt.rgba(0.92, 0.96, 1.0, 0.07)
                         restRim: Qt.rgba(1.0, 1.0, 1.0, 0.68)
@@ -438,7 +409,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 166
-                    radius: 18
+                    radius: 20
                     color: wForecastLg.isLiquidActive ? "transparent" : Qt.rgba(1.0, 1.0, 1.0, 0.09)
                     border.color: Qt.rgba(1.0, 1.0, 1.0, 0.16)
                     border.width: wForecastLg.isLiquidActive ? 0 : 1
@@ -447,7 +418,7 @@ PanelWindow {
                         id: wForecastLg
                         anchors.fill: parent
                         z: -1
-                        cornerRadius: 18
+                        cornerRadius: 20
                         frost: 0.55
                         restTint: Qt.rgba(0.92, 0.96, 1.0, 0.07)
                         restRim: Qt.rgba(1.0, 1.0, 1.0, 0.68)
@@ -520,7 +491,7 @@ PanelWindow {
                                             Layout.alignment: Qt.AlignHCenter
                                             text: fcCol.modelData.date || ""
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 9
+                                            font.pixelSize: 10
                                             color: Qt.rgba(1, 1, 1, 0.62)
                                         }
 
@@ -544,7 +515,7 @@ PanelWindow {
                                                 anchors.bottom: parent.bottom
                                                 text: fcCol.popVal + "%"
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: 8
+                                                font.pixelSize: 9
                                                 font.weight: Font.Bold
                                                 color: "#7DD3FC"
                                             }

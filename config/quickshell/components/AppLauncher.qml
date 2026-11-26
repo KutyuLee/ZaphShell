@@ -120,7 +120,7 @@ IslandFloatPanel {
 
                     width: appList.width - 8
                     height: 54
-                    radius: 12
+                    radius: 18
                     color: appRowLg.isLiquidActive ? "transparent" : (isSelected ? Theme.glassSurfaceActive : "transparent")
                     border.color: appRowLg.isLiquidActive ? "transparent" : (isSelected ? Theme.glassHighlight : "transparent")
                     border.width: appRowLg.isLiquidActive ? 0 : 1
@@ -132,7 +132,7 @@ IslandFloatPanel {
                         anchors.leftMargin: 1
                         anchors.rightMargin: 1
                         z: -1
-                        cornerRadius: 12
+                        cornerRadius: 18
                         onlyWhenHighlighted: true
                         active: delegateRoot.isSelected
                     }
@@ -285,46 +285,56 @@ IslandFloatPanel {
                         Keys.onDownPressed: {
                             if (appList.count > 0) {
                                 appList.currentIndex = (appList.currentIndex + 1) % appList.count;
+                                appList.positionViewAtIndex(appList.currentIndex, ListView.Contain);
+                                appList.scrollTargetY = appList.contentY;
                             }
                         }
 
                         Keys.onUpPressed: {
                             if (appList.count > 0) {
                                 appList.currentIndex = (appList.currentIndex - 1 + appList.count) % appList.count;
+                                appList.positionViewAtIndex(appList.currentIndex, ListView.Contain);
+                                appList.scrollTargetY = appList.contentY;
                             }
                         }
 
                         Keys.onReturnPressed: {
                             if (root.filteredApps.length > 0) {
-                                root.launchApp(root.filteredApps[0]);
+                                const idx = Math.max(0, Math.min(appList.currentIndex, root.filteredApps.length - 1));
+                                root.launchApp(root.filteredApps[idx]);
                             }
                         }
 
                         Keys.onEnterPressed: {
                             if (root.filteredApps.length > 0) {
-                                root.launchApp(root.filteredApps[0]);
+                                const idx = Math.max(0, Math.min(appList.currentIndex, root.filteredApps.length - 1));
+                                root.launchApp(root.filteredApps[idx]);
                             }
                         }
                     }
 
                     // Clear button
                     Rectangle {
-                        implicitWidth: 22
-                        implicitHeight: 22
-                        radius: 11
+                        implicitWidth: 20
+                        implicitHeight: 20
+                        radius: 10
                         visible: searchInput.text.length > 0
-                        color: clearArea.containsMouse ? Theme.glassSurfaceHover : "transparent"
-                        scale: clearArea.pressed ? 0.88 : (clearArea.containsMouse ? 1.08 : 1.0)
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 100); easing.type: ShellState.animPrimaryEase } }
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                        color: clearArea.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard
+                        border.width: 1
+                        border.color: clearArea.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                        scale: clearArea.pressed ? 0.90 : (clearArea.containsMouse ? 1.05 : 1.0)
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
+                        Behavior on border.color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                         Text {
                             anchors.centerIn: parent
-                            text: "󰅖"
-                            font.family: Theme.iconFont
-                            font.pixelSize: 12
-                            color: clearArea.containsMouse ? Theme.text : Theme.textDim
-                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                            text: "✕"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 9
+                            font.weight: Font.DemiBold
+                            color: clearArea.containsMouse ? Theme.text : Theme.subtext
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
                         }
 
                         MouseArea {

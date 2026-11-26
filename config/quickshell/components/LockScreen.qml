@@ -33,6 +33,8 @@ PanelWindow {
     color: "transparent"
     // Allocate fullscreen layer buffers only while locking, active, or docking back into the island
     visible: root.isLockVisible
+    onVisibleChanged: if (visible) Qt.callLater(root.ensurePasswordFocus)
+    onIsPrimaryLockChanged: if (isPrimaryLock && ShellState.locked) Qt.callLater(root.ensurePasswordFocus)
 
     ShortcutInhibitor {
         window: root
@@ -52,6 +54,28 @@ PanelWindow {
 
     // Only true while Lock Screen itself owns the Dynamic Island (or is actively collapsing from an unlock)
     property bool isLockOwned: false
+    property bool showPassword: false
+    property bool capsLockOn: false
+
+    Process {
+        id: capsCheckProc
+        command: ["sh", "-c", "grep -q '^1$' /sys/class/leds/*::capslock/brightness 2>/dev/null && echo 1 || echo 0"]
+        stdout: SplitParser {
+            onRead: data => {
+                root.capsLockOn = String(data).trim() === "1";
+            }
+        }
+    }
+
+    Timer {
+        id: capsPollTimer
+        interval: 400
+        repeat: true
+        running: ShellState.locked && root.isPrimaryLock
+        onTriggered: {
+            if (!capsCheckProc.running) capsCheckProc.running = true;
+        }
+    }
 
     // Secondary monitor mirror progress (primary follows ShellState.centerIsland* 1:1)
     property real secProgress: 0.0
@@ -85,10 +109,6 @@ PanelWindow {
     readonly property real activeY: root.isPrimaryLock
         ? ShellState.centerIslandY
         : (Theme.barTopGap * (1.0 - root.secProgress))
-    readonly property real activeR: root.isPrimaryLock
-        ? Math.max(0, Math.min(root.activeH / 2, ShellState.centerIslandRadius))
-        : Math.max(0, Math.min(root.activeH / 2, Theme.barRadius * (1.0 - root.secProgress)))
-
     // Overall normalized open ratio (0 at bar pill, 1 at full screen)
     readonly property real openProgress: root.screenH > Theme.barHeight + 1
         ? Math.max(0.0, Math.min(1.0, (root.activeH - Theme.barHeight) / (root.screenH - Theme.barHeight)))
@@ -97,6 +117,13 @@ PanelWindow {
     function smoothstep01(val) {
         const t = Math.min(1.0, Math.max(0.0, val));
         return t * t * (3.0 - 2.0 * t);
+    }
+
+    // Retain rounded corners throughout expansion and only flatten to 0 in the final 12% as edges meet the screen
+    readonly property real activeR: {
+        const baseR = Theme.barRadius + (Theme.panelRadius - Theme.barRadius) * root.smoothstep01(root.openProgress / 0.25);
+        const edgeFlatten = 1.0 - root.smoothstep01((root.openProgress - 0.88) / 0.12);
+        return Math.max(0, Math.min(root.activeH / 2, baseR * edgeFlatten));
     }
 
     // Island-coupled container & content crossfades (matches IslandFloatPanel's silky curve)
@@ -163,7 +190,7 @@ PanelWindow {
                     ? "Too many attempts — try again"
                     : "Incorrect password";
                 shakeAnim.restart();
-                focusRestoreTimer.restart();
+                Qt.callLater(root.ensurePasswordFocus);
             }
         }
 
@@ -172,7 +199,7 @@ PanelWindow {
             root.pendingPassword = "";
             root.authError = "Auth error: " + PamError.toString(err);
             shakeAnim.restart();
-            focusRestoreTimer.restart();
+            Qt.callLater(root.ensurePasswordFocus);
         }
     }
 
@@ -182,7 +209,7 @@ PanelWindow {
         if (pw.length === 0) {
             root.authError = "Enter your password";
             shakeAnim.restart();
-            focusRestoreTimer.restart();
+            Qt.callLater(root.ensurePasswordFocus);
             return;
         }
         root.authError = "";
@@ -193,8 +220,13 @@ PanelWindow {
             root.pendingPassword = "";
             root.authError = "Unable to start authentication";
             shakeAnim.restart();
-            focusRestoreTimer.restart();
+            Qt.callLater(root.ensurePasswordFocus);
         }
+    }
+
+    function ensurePasswordFocus() {
+        if (!ShellState.locked || !root.isPrimaryLock || root.authenticating || root.unlockingSuccess) return;
+        passInput.forceActiveFocus();
     }
 
     Timer {
@@ -206,13 +238,10 @@ PanelWindow {
 
     Timer {
         id: focusRestoreTimer
-        interval: 60
-        repeat: false
-        onTriggered: {
-            if (ShellState.locked && root.isPrimaryLock) {
-                passInput.forceActiveFocus();
-            }
-        }
+        interval: 80
+        repeat: true
+        running: ShellState.locked && root.isPrimaryLock && root.visible && !root.authenticating && !root.unlockingSuccess && !passInput.activeFocus
+        onTriggered: root.ensurePasswordFocus()
     }
 
     NumberAnimation {
@@ -241,6 +270,11 @@ PanelWindow {
                 root.isLockOwned = false;
             }
         }
+        function onIsScreenOffChanged() {
+            if (!ShellState.isScreenOff && ShellState.locked) {
+                Qt.callLater(root.ensurePasswordFocus);
+            }
+        }
         function onLockedChanged() {
             if (ShellState.locked) {
                 secCollapseAnim.stop();
@@ -249,19 +283,25 @@ PanelWindow {
                 root.authenticating = false;
                 root.pendingPassword = "";
                 root.authError = "";
+                root.showPassword = false;
                 passInput.text = "";
                 avatarProbeProc.running = true;
+                if (root.isPrimaryLock) {
+                    capsCheckProc.running = true;
+                }
                 if (!root.isPrimaryLock) {
                     secExpandAnim.restart();
                 } else {
                     root.secProgress = 1.0;
                 }
-                focusRestoreTimer.restart();
+                Qt.callLater(root.ensurePasswordFocus);
             } else {
                 secExpandAnim.stop();
                 if (pam.active) pam.abort();
                 root.authenticating = false;
                 root.pendingPassword = "";
+                root.showPassword = false;
+                root.capsLockOn = false;
                 passInput.text = "";
                 if (!root.isPrimaryLock) {
                     secCollapseAnim.restart();
@@ -416,11 +456,11 @@ PanelWindow {
                             Layout.preferredHeight: 30
                             implicitWidth: lockBadgeRow.implicitWidth + 22
                             radius: 15
-                            color: root.unlockingSuccess ? "#2830d158" : "#24ffffff"
+                            color: root.unlockingSuccess ? "#3cffffff" : "#24ffffff"
                             border.width: 1
-                            border.color: root.unlockingSuccess ? "#8030d158" : "#26ffffff"
-                            Behavior on color { ColorAnimation { duration: 180 } }
-                            Behavior on border.color { ColorAnimation { duration: 180 } }
+                            border.color: root.unlockingSuccess ? "#90ffffff" : "#26ffffff"
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 125) } }
+                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 125) } }
 
                             RowLayout {
                                 id: lockBadgeRow
@@ -430,7 +470,7 @@ PanelWindow {
                                     text: root.unlockingSuccess ? "󰄬" : "󰌾"
                                     font.family: Theme.iconFont
                                     font.pixelSize: 13
-                                    color: root.unlockingSuccess ? "#30d158" : "#ffffff"
+                                    color: "#ffffff"
                                 }
                                 Text {
                                     text: root.unlockingSuccess ? "Unlocked" : "Locked"
@@ -559,11 +599,11 @@ PanelWindow {
                                 color: "transparent"
                                 border.width: 2
                                 border.color: root.unlockingSuccess
-                                    ? "#cc30d158"
+                                    ? "#d8ffffff"
                                     : (root.authError.length > 0
-                                        ? "#ccff453a"
-                                        : (passInput.text.length > 0 ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.78) : "#42ffffff"))
-                                Behavior on border.color { ColorAnimation { duration: 200 } }
+                                        ? "#b0ffffff"
+                                        : (passInput.text.length > 0 ? "#88ffffff" : "#42ffffff"))
+                                Behavior on border.color { ColorAnimation { duration: ShellState.animDur(200, 140) } }
                             }
 
                             Rectangle {
@@ -654,19 +694,19 @@ PanelWindow {
                                 height: parent.height
                                 radius: 23
                                 color: root.unlockingSuccess
-                                    ? "#2c30d158"
+                                    ? "#38ffffff"
                                     : (root.authError.length > 0
-                                        ? "#28ff453a"
+                                        ? "#2cffffff"
                                         : (passInput.activeFocus ? "#30ffffff" : "#20ffffff"))
                                 border.width: (passInput.activeFocus || root.authError.length > 0 || root.unlockingSuccess) ? 1.5 : 1
                                 border.color: root.unlockingSuccess
-                                    ? "#b030d158"
+                                    ? "#c8ffffff"
                                     : (root.authError.length > 0
-                                        ? "#c0ff453a"
+                                        ? "#a8ffffff"
                                         : (passInput.activeFocus ? "#68ffffff" : "#32ffffff"))
 
-                                Behavior on color { ColorAnimation { duration: 180 } }
-                                Behavior on border.color { ColorAnimation { duration: 180 } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 125) } }
+                                Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 125) } }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -678,7 +718,7 @@ PanelWindow {
                                         text: root.unlockingSuccess ? "󰄬" : "󰌋"
                                         font.family: Theme.iconFont
                                         font.pixelSize: 15
-                                        color: root.unlockingSuccess ? "#30d158" : (root.authError.length > 0 ? "#ff6961" : "#b8ffffff")
+                                        color: (root.unlockingSuccess || root.authError.length > 0) ? "#ffffff" : "#b8ffffff"
                                     }
 
                                     TextInput {
@@ -688,11 +728,14 @@ PanelWindow {
                                         font.pixelSize: 14
                                         color: "#ffffff"
                                         selectionColor: Theme.accent
-                                        echoMode: TextInput.Password
+                                        echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
                                         passwordCharacter: "•"
                                         enabled: !root.authenticating && !root.unlockingSuccess
                                         focus: ShellState.locked && root.isPrimaryLock
                                         clip: true
+                                        readonly property bool winActive: Window.active
+                                        onWinActiveChanged: if (winActive) Qt.callLater(root.ensurePasswordFocus)
+                                        onEnabledChanged: if (enabled) Qt.callLater(root.ensurePasswordFocus)
 
                                         Text {
                                             anchors.fill: parent
@@ -713,7 +756,44 @@ PanelWindow {
                                             root.authError = "";
                                         }
 
+                                        Keys.onReleased: event => {
+                                            if (event.key === Qt.Key_CapsLock || event.key === Qt.Key_Shift) {
+                                                if (!capsCheckProc.running) capsCheckProc.running = true;
+                                            }
+                                        }
+
                                         onAccepted: root.submitPassword()
+                                    }
+
+                                    // Password Reveal Toggle
+                                    Rectangle {
+                                        visible: !root.authenticating && !root.unlockingSuccess
+                                        Layout.preferredWidth: 30
+                                        Layout.preferredHeight: 30
+                                        radius: 15
+                                        color: revealMouse.containsMouse ? "#28ffffff" : "transparent"
+                                        scale: revealMouse.pressed ? 0.90 : 1.0
+                                        Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: root.showPassword ? "󰈈" : "󰈉"
+                                            font.family: Theme.iconFont
+                                            font.pixelSize: 15
+                                            color: root.showPassword ? "#ffffff" : "#98ffffff"
+                                        }
+
+                                        MouseArea {
+                                            id: revealMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.showPassword = !root.showPassword;
+                                                root.ensurePasswordFocus();
+                                            }
+                                        }
                                     }
 
                                     // Submit Arrow / PAM Spinner / Success Check
@@ -722,11 +802,11 @@ PanelWindow {
                                         height: 34
                                         radius: 17
                                         color: root.unlockingSuccess
-                                            ? "#30d158"
+                                            ? "#ffffff"
                                             : (unlockMouse.containsMouse && !root.authenticating ? "#ffffff" : "#2cffffff")
                                         scale: unlockMouse.pressed ? 0.90 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(140, 100); easing.type: ShellState.animPrimaryEase } }
+                                        Behavior on color { ColorAnimation { duration: ShellState.animDur(150, 105) } }
 
                                         Text {
                                             anchors.centerIn: parent
@@ -734,9 +814,9 @@ PanelWindow {
                                             text: root.unlockingSuccess ? "󰄬" : "󰁔"
                                             font.family: Theme.iconFont
                                             font.pixelSize: 15
-                                            color: root.unlockingSuccess
-                                                ? "#ffffff"
-                                                : (unlockMouse.containsMouse ? "#121214" : "#ffffff")
+                                            color: (root.unlockingSuccess || unlockMouse.containsMouse)
+                                                ? "#121214"
+                                                : "#ffffff"
                                         }
 
                                         Rectangle {
@@ -773,6 +853,39 @@ PanelWindow {
                             }
                         }
 
+                        // Caps Lock Warning Pill
+                        Rectangle {
+                            visible: root.isPrimaryLock && root.capsLockOn
+                            Layout.alignment: Qt.AlignHCenter
+                            implicitWidth: capsWarnRow.implicitWidth + 18
+                            implicitHeight: 24
+                            radius: 12
+                            color: "#22ffffff"
+                            border.width: 1
+                            border.color: "#38ffffff"
+
+                            RowLayout {
+                                id: capsWarnRow
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    text: "󰪛"
+                                    font.family: Theme.iconFont
+                                    font.pixelSize: 13
+                                    color: "#e8ffffff"
+                                }
+
+                                Text {
+                                    text: "Caps Lock is on"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    color: "#e8ffffff"
+                                }
+                            }
+                        }
+
                         // Hint / Error Status Line
                         Text {
                             visible: root.isPrimaryLock
@@ -786,9 +899,9 @@ PanelWindow {
                             font.pixelSize: 12
                             font.weight: root.authError.length > 0 ? Font.DemiBold : Font.Normal
                             color: root.unlockingSuccess
-                                ? "#30d158"
-                                : (root.authError.length > 0 ? "#ff6961" : "#80ffffff")
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                                ? "#ffffff"
+                                : (root.authError.length > 0 ? "#e8ffffff" : "#80ffffff")
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(150, 105) } }
                         }
                     }
 
@@ -807,9 +920,9 @@ PanelWindow {
                             border.color: lockSuspMouse.containsMouse ? "#48ffffff" : "#2cffffff"
                             border.width: 1
                             scale: lockSuspMouse.pressed ? 0.91 : (lockSuspMouse.containsMouse ? 1.06 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                             Text {
                                 anchors.centerIn: parent
@@ -832,17 +945,17 @@ PanelWindow {
                             width: 42
                             height: 42
                             radius: 21
-                            color: lockRebMouse.containsMouse ? "#38ff9f0a" : "#1cffffff"
-                            border.color: lockRebMouse.containsMouse ? "#60ff9f0a" : "#2cffffff"
+                            color: lockRebMouse.containsMouse ? "#38ffffff" : "#1cffffff"
+                            border.color: lockRebMouse.containsMouse ? "#48ffffff" : "#2cffffff"
                             border.width: 1
                             scale: lockRebMouse.pressed ? 0.91 : (lockRebMouse.containsMouse ? 1.06 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "󰜉"
+                                text: "󰑓"
                                 font.family: Theme.iconFont
                                 font.pixelSize: 17
                                 color: "#ffffff"
@@ -861,13 +974,13 @@ PanelWindow {
                             width: 42
                             height: 42
                             radius: 21
-                            color: lockPwrMouse.containsMouse ? Theme.red : "#1cffffff"
-                            border.color: lockPwrMouse.containsMouse ? Theme.red : "#2cffffff"
+                            color: lockPwrMouse.containsMouse ? "#38ffffff" : "#1cffffff"
+                            border.color: lockPwrMouse.containsMouse ? "#48ffffff" : "#2cffffff"
                             border.width: 1
                             scale: lockPwrMouse.pressed ? 0.91 : (lockPwrMouse.containsMouse ? 1.06 : 1.0)
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                             Text {
                                 anchors.centerIn: parent

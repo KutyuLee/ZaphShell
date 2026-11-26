@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
+import "./cc"
 
 PanelWindow {
     id: root
@@ -201,22 +203,22 @@ PanelWindow {
         NumberAnimation {
             id: outXAnim
             duration: ShellState.animDur(280, 200)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
         NumberAnimation {
             id: outOpAnim
             duration: ShellState.animDur(220, 155)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
         NumberAnimation {
             id: inXAnim
             duration: ShellState.animDur(300, 215)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
         NumberAnimation {
             id: inOpAnim
             duration: ShellState.animDur(260, 185)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
     }
 
@@ -227,14 +229,14 @@ PanelWindow {
             property: "titleSlideX"
             to: 0
             duration: ShellState.animDur(240, 175)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
         NumberAnimation {
             target: root
             property: "titleOpacity"
             to: 1.0
             duration: ShellState.animDur(220, 160)
-            easing.type: Easing.OutCubic
+            easing.type: ShellState.animPrimaryEase
         }
     }
 
@@ -276,6 +278,17 @@ PanelWindow {
         height: Math.max(1, root.h)
         clip: true
 
+        BottomGlassWave {
+            z: 20
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            panelWidth: parent.width
+            panelHeight: parent.height
+            cornerRadius: ShellState.rightIslandRadius
+            intensity: 1.0
+            active: ShellState.liquidGlassEnabled && ShellState.panelWavesEnabled && ShellState.isAnyMediaPlaying && ShellState.calendarOpen && ShellState.rightIslandHeight > Theme.barHeight + 2
+        }
+
         Rectangle {
             anchors.top: parent.top
             anchors.left: parent.left
@@ -292,25 +305,34 @@ PanelWindow {
             readonly property bool liquidGlassHost: true
             readonly property var liquidSource: calCap.textureSource
             readonly property bool liquidSourceReady: calCap.ready
-            readonly property real liquidOriginX: (root.screen ? root.screen.width : ShellState.mainScreenWidth) - root.width + calContent.x
+            readonly property real liquidOriginX: (root.screen ? root.screen.width : ShellState.mainScreenWidth) - root.width
             readonly property real liquidOriginY: Theme.barBottomY
+            readonly property real liquidTexWidth: calCap.sceneWidth
+            readonly property real liquidTexHeight: calCap.sceneHeight
+            readonly property real liquidLayoutRev: ShellState.rightIslandWidth
+                + ShellState.smoothRightIslandHeight * 3.0
+                + ShellState.rightIslandDeformScaleY * 1000.0
+            readonly property real scaleX: ShellState.rightIslandWidth / Math.max(1, root.targetW)
+            readonly property real scaleY: (0.72 + 0.28 * root.smoothHRatio) * ShellState.rightIslandDeformScaleY
             width: root.targetW
             height: root.targetH
             anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-            opacity: ShellState.calendarOpen ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+            anchors.right: parent.right
+            opacity: Math.min(1.0, Math.max(0.0, root.smoothHRatio * 1.35))
 
             transform: Scale {
-                origin.x: root.targetW / 2
+                origin.x: root.targetW
                 origin.y: 0
-                xScale: ShellState.rightIslandWidth / Math.max(1, root.targetW)
-                yScale: (0.72 + 0.28 * root.smoothHRatio) * ShellState.rightIslandDeformScaleY
+                xScale: calScaled.scaleX
+                yScale: calScaled.scaleY
             }
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 14
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                anchors.topMargin: 12
+                anchors.bottomMargin: 14
                 spacing: 8
 
                 RowLayout {
@@ -327,12 +349,17 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.monthNames[root.viewMonth] + " " + root.viewYear
                             font.family: Theme.fontFamily
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
                             color: Theme.text
                             opacity: root.titleOpacity
-                            style: ShellState.liquidGlassEnabled ? Text.Raised : Text.Normal
-                            styleColor: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.18 : 0.65)
+                            layer.enabled: ShellState.liquidGlassEnabled
+                            layer.effect: DropShadow {
+                                verticalOffset: 1
+                                radius: 4
+                                samples: 9
+                                color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                            }
                         }
                     }
 
@@ -344,15 +371,15 @@ PanelWindow {
                         opacity: root.isCurrentMonth ? 0.0 : 1.0
                         visible: opacity > 0.01
                         enabled: !root.isCurrentMonth
-                        scale: (root.isCurrentMonth ? 0.86 : 1.0) * (todayMouse.pressed ? 0.91 : (todayMouse.containsMouse ? 1.06 : 1.0))
+                        scale: (root.isCurrentMonth ? 0.86 : 1.0) * (todayMouse.pressed ? 0.92 : (todayMouse.containsMouse ? 1.05 : 1.0))
                         color: todayBtnLg.isLiquidActive
                             ? "transparent"
                             : (todayMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassSurface)
                         border.width: todayBtnLg.isLiquidActive ? 0 : 1
                         border.color: Theme.glassBorder
 
-                        Behavior on opacity { NumberAnimation { duration: ShellState.animDur(220, 150); easing.type: Easing.OutCubic } }
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: ShellState.animDur(220, 150); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
                         Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                         LiquidGlassSurface {
@@ -386,11 +413,11 @@ PanelWindow {
                         width: 24
                         height: 24
                         radius: 12
-                        scale: prevMouse.pressed ? 0.90 : (prevMouse.containsMouse ? 1.08 : 1.0)
+                        scale: prevMouse.pressed ? 0.92 : (prevMouse.containsMouse ? 1.05 : 1.0)
                         color: prevLg.isLiquidActive ? "transparent" : (prevMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")
 
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(150, 105) } }
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                         LiquidGlassSurface {
                             id: prevLg
@@ -422,11 +449,11 @@ PanelWindow {
                         width: 24
                         height: 24
                         radius: 12
-                        scale: nextMouse.pressed ? 0.90 : (nextMouse.containsMouse ? 1.08 : 1.0)
+                        scale: nextMouse.pressed ? 0.92 : (nextMouse.containsMouse ? 1.05 : 1.0)
                         color: nextLg.isLiquidActive ? "transparent" : (nextMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")
 
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(150, 105) } }
+                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 115) } }
 
                         LiquidGlassSurface {
                             id: nextLg
@@ -507,7 +534,7 @@ PanelWindow {
                                 readonly property var cell: root.page0Days[index]
                                 Layout.fillWidth: true
                                 implicitHeight: 30
-                                radius: 9
+                                radius: 15
                                 color: {
                                     if (cell.isToday) return Theme.accent;
                                     if (dayLg0.isLiquidActive) return "transparent";
@@ -519,7 +546,7 @@ PanelWindow {
                                     id: dayLg0
                                     anchors.fill: parent
                                     z: -1
-                                    cornerRadius: 9
+                                    cornerRadius: 15
                                     onlyWhenHighlighted: true
                                     hovered: dayMouse0.containsMouse && cell.inMonth && !cell.isToday
                                 }
@@ -531,8 +558,6 @@ PanelWindow {
                                     font.pixelSize: 12
                                     font.weight: cell.isToday ? Font.Bold : Font.Medium
                                     font.features: { "tnum": 1 }
-                                    style: (!cell.isToday && ShellState.liquidGlassEnabled) ? Text.Raised : Text.Normal
-                                    styleColor: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.18 : 0.72)
                                     color: {
                                         if (cell.isToday) return Theme.lightMode ? "#FFFFFF" : "#0B0F17";
                                         if (!cell.inMonth) return Theme.textDim;
@@ -570,7 +595,7 @@ PanelWindow {
                                 readonly property var cell: root.page1Days[index]
                                 Layout.fillWidth: true
                                 implicitHeight: 30
-                                radius: 9
+                                radius: 15
                                 color: {
                                     if (cell.isToday) return Theme.accent;
                                     if (dayLg1.isLiquidActive) return "transparent";
@@ -582,7 +607,7 @@ PanelWindow {
                                     id: dayLg1
                                     anchors.fill: parent
                                     z: -1
-                                    cornerRadius: 9
+                                    cornerRadius: 15
                                     onlyWhenHighlighted: true
                                     hovered: dayMouse1.containsMouse && cell.inMonth && !cell.isToday
                                 }
@@ -594,8 +619,6 @@ PanelWindow {
                                     font.pixelSize: 12
                                     font.weight: cell.isToday ? Font.Bold : Font.Medium
                                     font.features: { "tnum": 1 }
-                                    style: (!cell.isToday && ShellState.liquidGlassEnabled) ? Text.Raised : Text.Normal
-                                    styleColor: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.18 : 0.72)
                                     color: {
                                         if (cell.isToday) return Theme.lightMode ? "#FFFFFF" : "#0B0F17";
                                         if (!cell.inMonth) return Theme.textDim;

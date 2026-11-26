@@ -28,7 +28,7 @@ end
 -- ------------------------------------------------------------------------------
 hl.on("hyprland.start", function ()
     hl.exec_cmd("hyprpaper")
-    hl.exec_cmd("quickshell --no-duplicate")
+    hl.exec_cmd("sh -c 'systemctl --user is-enabled --quiet quickshell-session.service 2>/dev/null && systemctl --user start quickshell-session.service || exec quickshell --no-duplicate'")
     hl.exec_cmd("wl-paste --type text --watch " .. qsScript .. "clipboard.sh record")
     hl.exec_cmd("wl-paste --type image --watch " .. qsScript .. "clipboard.sh record")
 end)
@@ -174,10 +174,10 @@ rebind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 rebind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- ------------------------------------------------------------------------------
--- 5. WINDOW GROUPS / TABBING
+-- 5. WORKSPACE OVERVIEW & WINDOW GROUPS / TABBING
 -- ------------------------------------------------------------------------------
-rebind("ALT + Tab", hl.dsp.exec_raw("cyclenext"))
-rebind("SHIFT + ALT + Tab", hl.dsp.exec_raw("cyclenext prev"))
+rebind("ALT + Tab", hl.dsp.exec_cmd("quickshell ipc -n call shell nextOverview"))
+rebind("SHIFT + ALT + Tab", hl.dsp.exec_cmd("quickshell ipc -n call shell prevOverview"))
 rebind("CTRL + ALT + Tab", hl.dsp.exec_raw("changegroupactive f"))
 rebind("CTRL + SHIFT + ALT + Tab", hl.dsp.exec_raw("changegroupactive b"))
 rebind(mainMod .. " + comma", hl.dsp.exec_raw("togglegroup"))
@@ -226,7 +226,7 @@ rebind("XF86AudioPrev",  hl.dsp.exec_cmd(qsScript .. "media_ctl.sh previous"),  
 rebind(mainMod .. " + V", hl.dsp.exec_cmd("quickshell ipc -n call shell toggleClipboard"))
 rebind(mainMod .. " + ALT + V", hl.dsp.exec_cmd(qsScript .. "clipboard.sh delete-latest"))
 rebind("CTRL + SHIFT + ALT + V", hl.dsp.exec_cmd(qsScript .. "clipboard.sh paste-latest"))
-rebind(mainMod .. " + period", hl.dsp.exec_cmd("command -v rofi >/dev/null 2>&1 && rofi -show emoji || (command -v wofi >/dev/null 2>&1 && wofi --show dmenu)"))
+rebind(mainMod .. " + period", hl.dsp.exec_cmd("quickshell ipc -n call shell toggleEmojiPicker"))
 
 -- ------------------------------------------------------------------------------
 -- 10. SYSTEM & INTERFACE

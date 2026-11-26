@@ -13,6 +13,7 @@ PanelWindow {
     required property string modalMode
     required property string layerNamespace
     property real subLayoutRev: 0
+    property bool useLiquidGlass: true
     default property alias cardData: innerContent.data
 
     signal closeRequested()
@@ -118,7 +119,7 @@ PanelWindow {
             targetScreen: root.screen
             sceneWidth: root.screen ? root.screen.width : ShellState.mainScreenWidth
             sceneHeight: root.screen ? root.screen.height : ShellState.mainScreenHeight
-            active: ShellState.liquidGlassEnabled && root.panelVisible
+            active: root.useLiquidGlass && ShellState.liquidGlassEnabled && root.panelVisible
         }
 
         // Transparent click-outside catcher so clicks outside the Dynamic Island dismiss it
@@ -151,13 +152,13 @@ PanelWindow {
                 panelHeight: parent.height
                 cornerRadius: ShellState.centerIslandRadius
                 intensity: 1.0
-                active: ShellState.liquidGlassEnabled && ShellState.panelWavesEnabled && ShellState.isAnyMediaPlaying && root.open && ShellState.centerIslandHeight > Theme.barHeight + 2
-                    && (ShellState.centerIslandMode === "launcher" || ShellState.centerIslandMode === "clipboard" || ShellState.centerIslandMode === "settings" || ShellState.centerIslandMode === "cheatSheet")
+                active: root.useLiquidGlass && ShellState.liquidGlassEnabled && ShellState.panelWavesEnabled && ShellState.isAnyMediaPlaying && root.open && ShellState.centerIslandHeight > Theme.barHeight + 2
+                    && (ShellState.centerIslandMode === "launcher" || ShellState.centerIslandMode === "emoji" || ShellState.centerIslandMode === "clipboard")
             }
 
             FocusScope {
                 id: innerContent
-                readonly property bool liquidGlassHost: true
+                readonly property bool liquidGlassHost: root.useLiquidGlass
                 readonly property var liquidSource: floatCap.textureSource
                 readonly property bool liquidSourceReady: floatCap.ready
                 readonly property real liquidOriginX: 0
@@ -183,8 +184,8 @@ PanelWindow {
                 transform: Scale {
                     origin.x: root.destW / 2
                     origin.y: root.destH / 2
-                    xScale: 0.74 + 0.26 * Math.min(1.08, root.widthProgress)
-                    yScale: 0.74 + 0.26 * Math.min(1.08, root.heightProgress)
+                    xScale: (0.74 + 0.26 * Math.min(1.0, root.widthProgress)) * ShellState.islandDeformScaleX
+                    yScale: (0.74 + 0.26 * Math.min(1.0, root.heightProgress)) * ShellState.islandDeformScaleY
                 }
             }
         }

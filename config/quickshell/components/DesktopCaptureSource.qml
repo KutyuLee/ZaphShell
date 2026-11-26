@@ -212,32 +212,52 @@ Item {
                 model: winModel
 
                 delegate: ScreencopyView {
+                    id: winCapture
                     required property string winKey
                     required property real winX
                     required property real winY
                     required property real winW
                     required property real winH
                     required property real winZ
+                    readonly property var waylandHandle: root.waylandByKey[winKey] || null
+                    property bool sourceClosed: false
+                    property bool hadContentOnce: false
                     property bool forceRebind: false
                     property int rebindCount: 0
+
+                    Connections {
+                        target: winCapture.waylandHandle
+                        ignoreUnknownSignals: true
+                        function onClosed() {
+                            winCapture.sourceClosed = true;
+                        }
+                    }
+
                     function retryIfEmpty() {
-                        if (!hasContent && root.active && root.waylandByKey[winKey] && rebindCount < 6) {
+                        // Never rebind a window that already had content and lost it (dying/closed toplevel -> fatal wl_display invalid object)
+                        if (hadContentOnce || sourceClosed || !root.active || !waylandHandle) return false;
+                        if (!hasContent && rebindCount < 2) {
                             rebindCount++;
                             forceRebind = true;
-                            Qt.callLater(function() { forceRebind = false; });
+                            Qt.callLater(function() {
+                                if (!winCapture.sourceClosed) winCapture.forceRebind = false;
+                            });
                             return true;
                         }
                         return false;
                     }
-                    captureSource: forceRebind ? null : (root.waylandByKey[winKey] || null)
-                    live: root.active
+                    captureSource: (sourceClosed || forceRebind) ? null : waylandHandle
+                    live: root.active && !sourceClosed && waylandHandle !== null
                     x: winX
                     y: winY
                     width: Math.max(1, winW)
                     height: Math.max(1, winH)
                     z: winZ
                     onHasContentChanged: {
-                        if (hasContent) rebindCount = 0;
+                        if (hasContent) {
+                            hadContentOnce = true;
+                            rebindCount = 0;
+                        }
                         root.triggerSettle();
                     }
                 }

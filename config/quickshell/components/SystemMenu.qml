@@ -60,6 +60,37 @@ PanelWindow {
         Keys.onEscapePressed: ShellState.sysMenuOpen = false
     }
 
+    property string confirmActionId: ""
+
+    Timer {
+        id: sysConfirmTimer
+        interval: 3400
+        repeat: false
+        onTriggered: root.confirmActionId = ""
+    }
+
+    Connections {
+        target: ShellState
+        function onSysMenuOpenChanged() {
+            if (!ShellState.sysMenuOpen) {
+                root.confirmActionId = "";
+                sysConfirmTimer.stop();
+            }
+        }
+    }
+
+    function triggerConfirmed(actionId, fn) {
+        if (root.confirmActionId === actionId) {
+            root.confirmActionId = "";
+            sysConfirmTimer.stop();
+            ShellState.sysMenuOpen = false;
+            fn();
+        } else {
+            root.confirmActionId = actionId;
+            sysConfirmTimer.restart();
+        }
+    }
+
     DesktopCaptureSource {
         id: sysCap
         targetScreen: root.screen
@@ -174,25 +205,32 @@ PanelWindow {
                 property string icon: ""
                 property string label: ""
                 property color iconColor: Theme.subtext
+                property bool closeOnClick: true
+                property bool dangerHighlight: false
                 signal triggered()
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
-                radius: 8
-                color: sysItemLg.isLiquidActive ? "transparent" : (itemMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")
+                radius: 15
+                color: itemRoot.dangerHighlight
+                    ? Theme.glassSurfaceActive
+                    : (sysItemLg.isLiquidActive ? "transparent" : (itemMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"))
+                border.width: itemRoot.dangerHighlight ? 1 : 0
+                border.color: itemRoot.dangerHighlight ? Theme.glassHighlight : "transparent"
 
                 LiquidGlassSurface {
                     id: sysItemLg
                     anchors.fill: parent
                     z: -1
-                    cornerRadius: 8
+                    cornerRadius: 15
                     onlyWhenHighlighted: true
+                    visible: !itemRoot.dangerHighlight
                     hovered: itemMouse.containsMouse
                 }
 
                 scale: itemMouse.pressed ? 0.96 : 1.0
-                Behavior on scale { NumberAnimation { duration: 120 } }
-                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
 
                 RowLayout {
                     anchors.fill: parent
@@ -204,7 +242,7 @@ PanelWindow {
                         text: itemRoot.icon
                         font.family: Theme.iconFont
                         font.pixelSize: 14
-                        color: itemRoot.iconColor
+                        color: itemRoot.dangerHighlight ? Theme.text : itemRoot.iconColor
                     }
 
                     Text {
@@ -212,6 +250,7 @@ PanelWindow {
                         text: itemRoot.label
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
+                        font.weight: itemRoot.dangerHighlight ? Font.Bold : Font.Normal
                         color: Theme.text
                     }
                 }
@@ -222,10 +261,20 @@ PanelWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        ShellState.sysMenuOpen = false;
+                        if (itemRoot.closeOnClick) {
+                            root.confirmActionId = "";
+                            sysConfirmTimer.stop();
+                            ShellState.sysMenuOpen = false;
+                        }
                         itemRoot.triggered();
                     }
                 }
+            }
+
+            MenuItem {
+                icon: "󰋼"
+                label: "About ZaphShell..."
+                onTriggered: ShellState.openSettingsTab(10)
             }
 
             MenuItem {
@@ -285,23 +334,35 @@ PanelWindow {
 
             MenuItem {
                 icon: "󰍃"
-                label: "Log Out..."
-                iconColor: Theme.subtext
-                onTriggered: ShellState.dispatchHypr("hl.dsp.exit()", "exit")
+                label: root.confirmActionId === "logout" ? "Click again to Log Out" : "Log Out..."
+                iconColor: root.confirmActionId === "logout" ? Theme.text : Theme.subtext
+                closeOnClick: root.confirmActionId === "logout"
+                dangerHighlight: root.confirmActionId === "logout"
+                onTriggered: root.triggerConfirmed("logout", function() {
+                    ShellState.dispatchHypr("hl.dsp.exit()", "exit");
+                })
             }
 
             MenuItem {
-                icon: "󰜉"
-                label: "Restart..."
-                iconColor: Theme.subtext
-                onTriggered: Quickshell.execDetached(["systemctl", "reboot"])
+                icon: "󰑓"
+                label: root.confirmActionId === "reboot" ? "Click again to Restart" : "Restart..."
+                iconColor: root.confirmActionId === "reboot" ? Theme.text : Theme.subtext
+                closeOnClick: root.confirmActionId === "reboot"
+                dangerHighlight: root.confirmActionId === "reboot"
+                onTriggered: root.triggerConfirmed("reboot", function() {
+                    Quickshell.execDetached(["systemctl", "reboot"]);
+                })
             }
 
             MenuItem {
                 icon: "󰐥"
-                label: "Shut Down..."
-                iconColor: Theme.red
-                onTriggered: Quickshell.execDetached(["systemctl", "poweroff"])
+                label: root.confirmActionId === "poweroff" ? "Click again to Shut Down" : "Shut Down..."
+                iconColor: root.confirmActionId === "poweroff" ? Theme.text : Theme.subtext
+                closeOnClick: root.confirmActionId === "poweroff"
+                dangerHighlight: root.confirmActionId === "poweroff"
+                onTriggered: root.triggerConfirmed("poweroff", function() {
+                    Quickshell.execDetached(["systemctl", "poweroff"]);
+                })
             }
             }
         }

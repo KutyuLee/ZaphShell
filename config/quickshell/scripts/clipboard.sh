@@ -75,6 +75,13 @@ PY
             printf '%s' "$RAW" | cliphist delete
         fi
         ;;
+    paste-text)
+        TEXT="${2:-}"
+        if [ -n "$TEXT" ]; then
+            printf '%s' "$TEXT" | wl-copy
+            send_paste
+        fi
+        ;;
 
     delete-latest)
         FIRST=$(cliphist list 2>/dev/null | head -n 1 || true)
@@ -88,7 +95,7 @@ PY
         ;;
 
     *)
-        echo "Usage: clipboard.sh {list|copy|paste|paste-latest|delete|delete-latest|wipe}" >&2
+        echo "Usage: clipboard.sh {list|copy|paste|paste-text|paste-latest|delete|delete-latest|wipe}" >&2
         exit 1
         ;;
 esac

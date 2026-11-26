@@ -135,7 +135,7 @@ QtObject {
 
     // Desktop Frame & Deforming Morph Geometry (Super-rounded GNOME / M3 style)
     property string mainMonitorName: Quickshell.env("QUICKSHELL_MONITOR") || "DP-1"
-    readonly property int panelRadius: screenCornerRadius
+    readonly property int panelRadius: 38
     readonly property int launcherCardWidth: 520
     readonly property int launcherMaxHeight: 470
     readonly property int launcherCardHeight: 470
@@ -146,7 +146,7 @@ QtObject {
     readonly property int notifCardWidth: 360
     readonly property int notifCardHeight: 88
     readonly property int sysMenuWidth: 264
-    readonly property int sysMenuHeight: 424
+    readonly property int sysMenuHeight: 460
     readonly property int weatherCardWidth: 340
     readonly property int weatherMaxHeight: 454
     readonly property int notifCenterWidth: 360
@@ -166,6 +166,6 @@ QtObject {
     readonly property int barBottomY: barTopGap + barHeight
     readonly property real barRadius: barHeight / 2
     readonly property int radiusPill: 9999
-    readonly property int radiusLarge: 28
-    readonly property int radiusSmall: 16
+    readonly property int radiusLarge: 36
+    readonly property int radiusSmall: 18
 }

@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <title>ZaphShell Logo</title>
+  <defs>
+    <!-- Exact Apple continuous-curvature squircle paths (the squircle IS the card) -->
+    <path id="squircle" d="M 165.5 32 L 346.5 32 C 397.57 32, 423.1 32, 442.37 43.2 C 455.81 51.26, 460.74 56.19, 468.8 69.63 C 480 88.9, 480 114.43, 480 165.5 L 480 346.5 C 480 397.57, 480 423.1, 468.8 442.37 C 460.74 455.81, 455.81 460.74, 442.37 468.8 C 423.1 480, 397.57 480, 346.5 480 L 165.5 480 C 114.43 480, 88.9 480, 69.63 468.8 C 56.19 460.74, 51.26 455.81, 43.2 442.37 C 32 423.1, 32 397.57, 32 346.5 L 32 165.5 C 32 114.43, 32 88.9, 43.2 69.63 C 51.26 56.19, 56.19 51.26, 69.63 43.2 C 88.9 32, 114.43 32, 165.5 32 Z"/>
+    <path id="squircle-rim" d="M 165.91 33 L 346.09 33 C 396.94 33, 422.36 33, 441.54 44.15 C 454.92 52.18, 459.82 57.08, 467.85 70.46 C 479 89.64, 479 115.06, 479 165.91 L 479 346.09 C 479 396.94, 479 422.36, 467.85 441.54 C 459.82 454.92, 454.92 459.82, 441.54 467.85 C 422.36 479, 396.94 479, 346.09 479 L 165.91 479 C 115.06 479, 89.64 479, 70.46 467.85 C 57.08 459.82, 52.18 454.92, 44.15 441.54 C 33 422.36, 33 396.94, 33 346.09 L 33 165.91 C 33 115.06, 33 89.64, 44.15 70.46 C 52.18 57.08, 57.08 52.18, 70.46 44.15 C 89.64 33, 115.06 33, 165.91 33 Z"/>
+
+    <!-- Clip path -->
+    <clipPath id="clip-squircle">
+      <use href="#squircle"/>
+    </clipPath>
+
+    <!-- Optical Depth & Liquid Glass Filters (pure monochrome) -->
+    <filter id="glass-elevation" x="-16%" y="-12%" width="132%" height="136%">
+      <feDropShadow dx="0" dy="14" stdDeviation="15" flood-color="#000000" flood-opacity="0.46"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000000" flood-opacity="0.32"/>
+    </filter>
+    <filter id="bevel-blur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="5.5"/>
+    </filter>
+    <filter id="rim-glow" x="-16%" y="-16%" width="132%" height="132%">
+      <feGaussianBlur stdDeviation="5.0"/>
+    </filter>
+
+    <!-- Transparent Liquid Glass Gradients (airy frosted glass matching ZaphShell's Liquid Glass shader) -->
+    <linearGradient id="glass-body" x1="10%" y1="6%" x2="90%" y2="94%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="32%" stop-color="#E8F0FC" stop-opacity="0.16"/>
+      <stop offset="68%" stop-color="#DCE6F5" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <radialGradient id="glass-dome" cx="22%" cy="15%" r="66%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="42%" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glass-counter" cx="84%" cy="86%" r="52%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="52%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle internal depth vignette for thick-glass volume -->
+    <radialGradient id="glass-volume" cx="50%" cy="54%" r="64%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#000000" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.14"/>
+    </radialGradient>
+
+    <!-- Dual-diagonal Fresnel specular rim matching ZaphShell liquid_glass.frag -->
+    <linearGradient id="fresnel-rim" x1="8%" y1="8%" x2="92%" y2="92%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.64"/>
+      <stop offset="44%" stop-color="#E6F0FF" stop-opacity="0.26"/>
+      <stop offset="62%" stop-color="#E6F0FF" stop-opacity="0.26"/>
+      <stop offset="84%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <linearGradient id="bevel-band" x1="6%" y1="6%" x2="94%" y2="94%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="24%" stop-color="#FFFFFF" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="78%" stop-color="#FFFFFF" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+    </linearGradient>
+
+    <!-- Minimalist SF-Symbol-Style Card Half (Black in mask = 100% see-through) -->
+    <g id="card-half-cutout">
+      <!-- 1. German Leaf (Laub) — 100% symmetrical smooth silhouette, left solid / right thick hollow cutout -->
+      <g transform="translate(128, 184)">
+        <path d="M 0 -32
+                 C -4 -22, -8 -18, -11 -18
+                 C -13 -18, -16 -22, -18 -26
+                 C -21 -16, -26 -4, -27 6
+                 C -28 19, -18 26, -6 26
+                 C -3 26, -1 25, 0 23
+                 C 1 25, 3 26, 6 26
+                 C 18 26, 28 19, 27 6
+                 C 26 -4, 21 -16, 18 -26
+                 C 16 -22, 13 -18, 11 -18
+                 C 8 -18, 4 -22, 0 -32 Z"
+              fill="#000000" stroke="#000000" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M 0 22 C 0 30, -2 36, -5 41"
+              fill="none" stroke="#000000" stroke-width="9.5" stroke-linecap="round"/>
+        <path d="M 4.5 -10
+                 C 8 -8, 11 -9, 13 -12
+                 C 15 -5, 17.5 1, 18 7
+                 C 18.5 13.5, 13.5 17, 7 17
+                 L 4.5 17 Z"
+              fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+      </g>
+
+      <!-- 2. Fürst Walter — thick 12px smooth curves & clean attachments -->
+      <g transform="translate(296, 0)">
+        <path d="M -42 98
+                 C -42 75, -22 68, 0 68
+                 C 22 68, 42 75, 42 98
+                 C 42 103, 37 106, 31 106
+                 L -31 106
+                 C -37 106, -42 103, -42 98 Z"
+              fill="#000000"/>
+        <path d="M 30 82
+                 C 52 64, 82 66, 98 84
+                 C 86 99, 56 102, 32 95 Z"
+              fill="#000000"/>
+        <g stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round">
+          <line x1="-15" y1="77" x2="-17" y2="97"/>
+          <line x1="15" y1="77" x2="17" y2="97"/>
+        </g>
+
+        <path d="M -29 106
+                 L -29 124
+                 C -29 144, -16 156, 0 156
+                 C 16 156, 29 144, 29 124
+                 L 29 106"
+              fill="none" stroke="#000000" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M -25 132
+                 C -22 146, -12 153, 0 153
+                 C 12 153, 22 146, 25 132
+                 C 16 138, -16 138, -25 132 Z"
+              fill="#000000"/>
+
+        <path d="M -28 164
+                 C -52 166, -64 182, -64 202
+                 C -64 222, -50 234, -26 234
+                 L 26 234
+                 C 50 234, 64 222, 64 202
+                 C 64 182, 52 166, 28 164"
+              fill="none" stroke="#000000" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M -28 164 C -44 172, -48 188, -44 202 L -60 202"
+              fill="none" stroke="#000000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 28 164 C 44 172, 48 188, 44 202 L 60 202"
+              fill="none" stroke="#000000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="-26" y1="164" x2="-26" y2="234" stroke="#000000" stroke-width="12" stroke-linecap="round"/>
+        <line x1="26" y1="164" x2="26" y2="234" stroke="#000000" stroke-width="12" stroke-linecap="round"/>
+        <g stroke="#000000" stroke-width="10.5" stroke-linecap="round">
+          <line x1="-11" y1="184" x2="11" y2="206"/>
+          <line x1="11" y1="184" x2="-11" y2="206"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- Master Alpha Mask: White = Solid Liquid Glass, Black = 100% See-Through Card Cutout -->
+    <mask id="card-mask">
+      <use href="#squircle" fill="#FFFFFF"/>
+      <use href="#card-half-cutout"/>
+      <use href="#card-half-cutout" transform="rotate(180 256 256)"/>
+      <line x1="64" y1="256" x2="448" y2="256" stroke="#000000" stroke-width="12" stroke-linecap="round"/>
+    </mask>
+  </defs>
+
+  <!-- 1. Floating Liquid Glass Squircle-Card with Elevation Depth & 100% See-Through Cutout -->
+  <g filter="url(#glass-elevation)">
+    <g mask="url(#card-mask)">
+      <g clip-path="url(#clip-squircle)">
+        <!-- Frosted translucent liquid glass body -->
+        <use href="#squircle" fill="url(#glass-body)"/>
+        <!-- Internal volume shading for physical thickness -->
+        <use href="#squircle" fill="url(#glass-volume)"/>
+        <!-- Top-left glass dome reflection & bottom-right counter caustic -->
+        <use href="#squircle" fill="url(#glass-dome)"/>
+        <use href="#squircle" fill="url(#glass-counter)"/>
+        <!-- Thick blurred optical bevel refraction band -->
+        <use href="#squircle" fill="none" stroke="url(#bevel-band)" stroke-width="26" filter="url(#bevel-blur)"/>
+        <!-- Subtle 3D glass-wall catchlight along bottom-right edge of the center divider cutout -->
+        <line x1="65" y1="258" x2="449" y2="258" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="12" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- 2. Crisp Fresnel Specular Rim & Subtle Outer Glow -->
+  <use href="#squircle-rim" fill="none" stroke="#DCEBFF" stroke-opacity="0.16" stroke-width="3.6" filter="url(#rim-glow)"/>
+  <use href="#squircle-rim" fill="none" stroke="url(#fresnel-rim)" stroke-width="2.5"/>
+  <use href="#squircle" fill="none" stroke="#000000" stroke-opacity="0.22" stroke-width="0.9"/>
+</svg>
