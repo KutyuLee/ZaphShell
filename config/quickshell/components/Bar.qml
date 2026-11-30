@@ -43,6 +43,10 @@ PanelWindow {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var audio: sink ? sink.audio : null
     readonly property bool isMuted: audio ? audio.muted : false
+
+    readonly property color sectionDividerColor: Theme.lightMode
+        ? Qt.rgba(0.0, 0.0, 0.0, 0.16)
+        : Qt.rgba(1.0, 1.0, 1.0, 0.18)
     readonly property real vol: (audio && !isNaN(audio.volume)) ? Math.min(1.0, Math.max(0.0, audio.volume)) : 0.0
 
     function getPlayingPlayer() {
@@ -143,11 +147,16 @@ PanelWindow {
     readonly property real activeCenterContentW: root.hasIslandMedia
         ? (24 + 10 + Math.min(210, Math.ceil(mediaTitleMetrics.advanceWidth)) + 10 + 23)
         : idleWindowItem.implicitWidth
+    readonly property bool hasLeftSecondaryGroup: ShellState.showDebugButton || scratchpadsWidget.count > 0
+    readonly property real leftPrimaryGroupW: launcherBtn.implicitWidth + 10 + workspacesWidget.targetWidth
+    readonly property real leftSecondaryGroupW: (ShellState.showDebugButton ? weatherDebugBtn.Layout.preferredWidth : 0)
+        + ((ShellState.showDebugButton && scratchpadsWidget.count > 0) ? 8 : 0)
+        + (scratchpadsWidget.count > 0 ? scratchpadsWidget.targetWidth : 0)
     readonly property real calcLeftW: Math.max(
         152,
-        launcherBtn.implicitWidth + 10 + workspacesWidget.targetWidth
-            + (ShellState.showDebugButton ? (10 + weatherDebugBtn.Layout.preferredWidth) : 0)
-            + (scratchpadsWidget.count > 0 ? (10 + scratchpadsWidget.targetWidth) : 0) + 28
+        leftPrimaryGroupW
+            + (hasLeftSecondaryGroup ? ((ShellState.barSectionPillsEnabled ? 19 : 10) + leftSecondaryGroupW) : 0)
+            + 28
     )
     property real smoothLeftW: calcLeftW
     Behavior on smoothLeftW { NumberAnimation { duration: ShellState.animDur(320, 220); easing.type: ShellState.animPrimaryEase } }
@@ -156,7 +165,7 @@ PanelWindow {
     Behavior on smoothCenterW { NumberAnimation { duration: ShellState.animDur(340, 240); easing.type: ShellState.animPrimaryEase } }
     readonly property real calcRightW: Math.max(
         248,
-        systemTrayWidget.targetSlotWidth
+        (systemTrayWidget.hasItems ? (systemTrayWidget.targetSlotWidth + (ShellState.barSectionPillsEnabled ? 9 : 0)) : 0)
             + awakeBtn.targetSlotWidth
             + staticRightRow.implicitWidth
             + 28
@@ -256,7 +265,8 @@ PanelWindow {
 
                 RowLayout {
                     id: leftRow
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
 
@@ -274,68 +284,85 @@ PanelWindow {
                     LauncherButton { id: launcherBtn; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
                     Workspaces { id: workspacesWidget; targetScreen: root.screen; ownsActivePanel: root.ownsActivePanel }
 
-                    // Mini Debug Menu Trigger (Test Notification + Weather State Preview)
+                    // Subtle vertical hairline divider between [Arch + Workspaces] and [Debug + Scratchpads]
                     Rectangle {
-                        id: weatherDebugBtn
-                        visible: ShellState.showDebugButton
-                        Layout.preferredWidth: 24
-                        Layout.preferredHeight: 24
-                        radius: height / 2
-                        readonly property bool isDebugActive: ShellState.weatherDebugOpen || ShellState.weatherDebugMode.length > 0
-                        readonly property bool isPillHighlighted: ShellState.showDebugButton && (isDebugActive || weatherDebugMouse.containsMouse)
-                        color: dbgBtnLg.isLiquidActive
-                            ? "transparent"
-                            : (weatherDebugMouse.pressed
-                                ? Theme.glassSurfaceActive
-                                : (isDebugActive
-                                    ? Theme.glassSurfaceActive
-                                    : (weatherDebugMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")))
-                        scale: weatherDebugMouse.pressed ? 0.92 : (weatherDebugMouse.containsMouse ? 1.05 : 1.0)
-
-                        LiquidGlassSurface {
-                            id: dbgBtnLg
-                            anchors.fill: parent
-                            z: -1
-                            cornerRadius: parent.height / 2
-                            active: weatherDebugBtn.isDebugActive
-                            hovered: weatherDebugMouse.containsMouse
-                            onlyWhenHighlighted: true
-                        }
-
-                        Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
-                        Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: ShellState.weatherDebugMode.length > 0 ? ShellState.weatherIcon : "󰃤"
-                            font.family: Theme.iconFont
-                            font.pixelSize: 13
-                            color: (weatherDebugBtn.isDebugActive || weatherDebugMouse.containsMouse) ? Theme.accent : Theme.subtext
-                            Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
-                            layer.enabled: ShellState.liquidGlassEnabled
-                            layer.effect: DropShadow {
-                                verticalOffset: 1
-                                radius: 4
-                                samples: 9
-                                color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
-                            }
-                        }
-
-                        MouseArea {
-                            id: weatherDebugMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ShellState.activateMonitor(root.screen);
-                                const pos = weatherDebugBtn.mapToItem(null, 0, 0);
-                                ShellState.weatherDebugCenterX = pos.x + weatherDebugBtn.width / 2;
-                                ShellState.toggleWeatherDebugMenu();
-                            }
-                        }
+                        visible: ShellState.barSectionPillsEnabled && root.hasLeftSecondaryGroup
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 14
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 0.5
+                        color: root.sectionDividerColor
                     }
 
-                    ScratchpadsWidget { id: scratchpadsWidget }
+                    RowLayout {
+                        id: leftSecondaryRow
+                        visible: root.hasLeftSecondaryGroup
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 8
+
+                            // Mini Debug Menu Trigger (Test Notification + Weather State Preview)
+                            Rectangle {
+                                id: weatherDebugBtn
+                                visible: ShellState.showDebugButton
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                radius: height / 2
+                                readonly property bool isDebugActive: ShellState.weatherDebugOpen || ShellState.weatherDebugMode.length > 0
+                                readonly property bool isPillHighlighted: ShellState.showDebugButton && (isDebugActive || weatherDebugMouse.containsMouse)
+                                color: dbgBtnLg.isLiquidActive
+                                    ? "transparent"
+                                    : (weatherDebugMouse.pressed
+                                        ? Theme.glassSurfaceActive
+                                        : (isDebugActive
+                                            ? Theme.glassSurfaceActive
+                                            : (weatherDebugMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")))
+                                scale: weatherDebugMouse.pressed ? 0.92 : (weatherDebugMouse.containsMouse ? 1.05 : 1.0)
+
+                                LiquidGlassSurface {
+                                    id: dbgBtnLg
+                                    anchors.fill: parent
+                                    z: -1
+                                    cornerRadius: parent.height / 2
+                                    active: weatherDebugBtn.isDebugActive
+                                    hovered: weatherDebugMouse.containsMouse
+                                    onlyWhenHighlighted: true
+                                }
+
+                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(160, 115); easing.type: ShellState.animPrimaryEase } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: ShellState.weatherDebugMode.length > 0 ? ShellState.weatherIcon : "󰃤"
+                                    font.family: Theme.iconFont
+                                    font.pixelSize: 13
+                                    color: (weatherDebugBtn.isDebugActive || weatherDebugMouse.containsMouse) ? Theme.accent : Theme.subtext
+                                    Behavior on color { ColorAnimation { duration: ShellState.animDur(180, 130) } }
+                                    layer.enabled: ShellState.liquidGlassEnabled
+                                    layer.effect: DropShadow {
+                                        verticalOffset: 1
+                                        radius: 4
+                                        samples: 9
+                                        color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: weatherDebugMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        ShellState.activateMonitor(root.screen);
+                                        const pos = weatherDebugBtn.mapToItem(null, 0, 0);
+                                        ShellState.weatherDebugCenterX = pos.x + weatherDebugBtn.width / 2;
+                                        ShellState.toggleWeatherDebugMenu();
+                                    }
+                                }
+                            }
+
+                            ScratchpadsWidget { id: scratchpadsWidget }
+                        }
                 }
             }
 
@@ -344,6 +371,7 @@ PanelWindow {
                 id: dynamicIslandBox
                 visible: root.isMainMonitor || ShellState.secondaryFullBar
                 anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: root.ownsActivePanel ? ShellState.centerIslandShiftX : 0
                 anchors.top: parent.top
                 width: root.ownsActivePanel ? ShellState.centerIslandWidth : root.smoothCenterW
                 height: root.ownsActivePanel ? ShellState.centerIslandHeight : Theme.barHeight
@@ -543,7 +571,6 @@ PanelWindow {
                                         x: 0
                                         y: (parent.height - height) / 2
                                         color: root.isMediaPlaying ? ShellState.mediaArtColor : Theme.textDim
-                                        Behavior on color { ColorAnimation { duration: 240 } }
                                         readonly property real waveVal: ShellState.waveBand(index)
                                         height: 3.5 + 13.5 * waveVal
                                     }
@@ -580,6 +607,64 @@ PanelWindow {
                             const delta = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
                             root.audio.volume = Math.max(0.0, Math.min(1.0, root.vol + delta));
                             ShellState.triggerVolumeOsd();
+                        }
+                    }
+                }
+            }
+
+            // 2B. Split Dynamic Island Quick Settings Button (tucks behind and emerges from the left edge of the resting music pill)
+            Item {
+                id: quickDotBtn
+                z: -1
+                visible: (root.isMainMonitor || ShellState.secondaryFullBar) && root.ownsActivePanel && ShellState.splitQuickDotProgress > 0.01
+                width: ShellState.splitQuickDotSize
+                height: ShellState.splitQuickDotSize
+                readonly property real restPillLeftX: (parent.width - ShellState.centerIslandBaseWidth) / 2 + ShellState.centerIslandShiftX
+                x: restPillLeftX + (1.0 - ShellState.splitQuickDotProgress) * 6.0 - ShellState.splitQuickDotProgress * (width + ShellState.splitQuickDotGap)
+                y: (Theme.barHeight - height) / 2
+                opacity: ShellState.splitQuickDotProgress
+                scale: 0.45 + 0.55 * ShellState.splitQuickDotProgress
+
+                Item {
+                    anchors.fill: parent
+                    scale: quickDotMouse.pressed ? 0.88 : (quickDotMouse.containsMouse ? 1.08 : 1.0)
+                    Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: ShellState.animPrimaryEase } }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: quickDotMouse.containsMouse ? Theme.glassSurfaceHover : "transparent"
+                        Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "󰒓"
+                        font.family: Theme.iconFont
+                        font.pixelSize: 13
+                        color: Theme.text
+                        opacity: quickDotMouse.containsMouse ? 1.0 : 0.90
+                        layer.enabled: ShellState.liquidGlassEnabled
+                        layer.effect: DropShadow {
+                            verticalOffset: 1
+                            radius: 4
+                            samples: 9
+                            color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.24 : 0.78)
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: quickDotMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        ShellState.activateMonitor(root.screen);
+                        ShellState.mediaToastOpen = false;
+                        ShellState.ccActiveTab = 0;
+                        if (!ShellState.controlCenterOpen) {
+                            ShellState.controlCenterOpen = true;
                         }
                     }
                 }
@@ -628,6 +713,23 @@ PanelWindow {
                         id: systemTrayWidget
                         anchors.verticalCenter: parent.verticalCenter
                         targetScreen: root.screen
+                    }
+
+                    // Subtle vertical hairline divider between System Tray and Right Controls
+                    Item {
+                        visible: ShellState.barSectionPillsEnabled && systemTrayWidget.hasItems
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 9
+                        height: 14
+
+                        Rectangle {
+                            x: 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 1
+                            height: 14
+                            radius: 0.5
+                            color: root.sectionDividerColor
+                        }
                     }
 
                     AwakeButton {

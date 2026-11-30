@@ -1720,6 +1720,7 @@ IslandFloatPanel {
             { tab: 8,  title: "Default Applications",       keywords: "default apps terminal kitty browser firefox editor file manager thunar" },
             { tab: 8,  title: "Scratchpad Workspaces",      keywords: "scratchpad music spotify discord btop special workspace" },
             { tab: 9,  title: "Startup Animation",          keywords: "startup splash chime boot sound login animation" },
+            { tab: 9,  title: "System Sounds",              keywords: "system sounds ui audio chimes volume feedback ps4" },
             { tab: 9,  title: "Debug Menu Button",          keywords: "debug developer weather test utilities" },
             { tab: 9,  title: "Reset Settings to Defaults", keywords: "reset defaults factory restore" },
             { tab: 10, title: "About ZaphShell & Specs",    keywords: "about version hardware cpu gpu ram memory kernel os hyprland uptime specs" }
@@ -3012,6 +3013,14 @@ IslandFloatPanel {
                                         }
                                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.065) : Qt.rgba(1.0, 1.0, 1.0, 0.065) }
                                         ToggleRow {
+                                            icon: "󰕮"
+                                            title: "Bar Section Dividers"
+                                            subtitle: "Show subtle hairline dividers between top bar sections"
+                                            checked: ShellState.barSectionPillsEnabled
+                                            onToggled: ShellState.barSectionPillsEnabled = !ShellState.barSectionPillsEnabled
+                                        }
+                                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.065) : Qt.rgba(1.0, 1.0, 1.0, 0.065) }
+                                        ToggleRow {
                                             icon: "󰍺"
                                             title: "Secondary Displays"
                                             subtitle: "Extend the status bar and islands across extra monitors"
@@ -3041,6 +3050,14 @@ IslandFloatPanel {
                                             subtitle: "Prioritize dedicated music players over web browser audio"
                                             checked: ShellState.musicAppsOnlyOnIsland
                                             onToggled: ShellState.musicAppsOnlyOnIsland = !ShellState.musicAppsOnlyOnIsland
+                                        }
+                                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.065) : Qt.rgba(1.0, 1.0, 1.0, 0.065) }
+                                        ToggleRow {
+                                            icon: "󰒓"
+                                            title: "Quick Settings Button on Music Island"
+                                            subtitle: "Show a quick-settings shortcut beside the Dynamic Island while media plays"
+                                            checked: ShellState.splitQuickButtonEnabled
+                                            onToggled: ShellState.splitQuickButtonEnabled = !ShellState.splitQuickButtonEnabled
                                         }
                                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.065) : Qt.rgba(1.0, 1.0, 1.0, 0.065) }
                                         ToggleRow {
@@ -5017,6 +5034,84 @@ IslandFloatPanel {
                                                     ShellState.triggerStartupPreview();
                                                 }
                                             }
+                                            Item { Layout.fillWidth: true }
+                                        }
+
+                                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.lightMode ? Qt.rgba(0.0, 0.0, 0.0, 0.065) : Qt.rgba(1.0, 1.0, 1.0, 0.065) }
+
+                                        ToggleRow {
+                                            icon: "󰕾"
+                                            title: "System Sounds"
+                                            subtitle: "Play smooth glassy feedback sounds for notifications, volume, and charging"
+                                            checked: ShellState.systemSoundsEnabled
+                                            onToggled: ShellState.systemSoundsEnabled = !ShellState.systemSoundsEnabled
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 40
+                                            Layout.rightMargin: 4
+                                            visible: ShellState.systemSoundsEnabled
+                                            spacing: 10
+
+                                            Text {
+                                                text: "Volume"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 11
+                                                color: Theme.subtext
+                                            }
+
+                                            Rectangle {
+                                                id: sysSndTrack
+                                                Layout.fillWidth: true
+                                                Layout.maximumWidth: 180
+                                                Layout.preferredHeight: 14
+                                                radius: 7
+                                                color: Theme.sliderTrack
+                                                border.width: 1
+                                                border.color: Theme.glassBorder
+                                                clip: true
+
+                                                Rectangle {
+                                                    anchors.left: parent.left
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: parent.bottom
+                                                    width: Math.max(parent.height, parent.height + (parent.width - parent.height) * ShellState.systemSoundsVolume)
+                                                    radius: 7
+                                                    color: Theme.sliderFill
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    function applyVol(mx) {
+                                                        const usable = Math.max(1, sysSndTrack.width - 14);
+                                                        const norm = Math.max(0.10, Math.min(1.0, (mx - 7) / usable));
+                                                        ShellState.systemSoundsVolume = norm;
+                                                    }
+                                                    onPressed: mouse => applyVol(mouse.x)
+                                                    onPositionChanged: mouse => { if (pressed) applyVol(mouse.x); }
+                                                    onReleased: ShellState.playSound("volume-tick")
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.preferredWidth: 32
+                                                text: Math.round(ShellState.systemSoundsVolume * 100) + "%"
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 11
+                                                font.weight: Font.Bold
+                                                font.features: { "tnum": 1 }
+                                                color: Theme.text
+                                            }
+
+                                            ActionPill {
+                                                icon: "󰐊"
+                                                label: "Preview Chime"
+                                                implicitHeight: 26
+                                                onClicked: ShellState.playSound("notif")
+                                            }
+
                                             Item { Layout.fillWidth: true }
                                         }
 

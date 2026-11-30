@@ -65,7 +65,7 @@ if [ -z "$MODE" ]; then
 fi
 
 echo -e "${BOLD}====================================================${RESET}"
-echo -e "${BOLD}           ZaphShell Installer (v0.4.0)           ${RESET}"
+echo -e "${BOLD}           ZaphShell Installer (v0.4.1)           ${RESET}"
 echo -e "${BOLD}====================================================${RESET}\n"
 
 # ------------------------------------------------------------------------------
@@ -418,7 +418,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>
 [Unit]
 Description=ZaphShell (Quickshell)
 PartOf=graphical-session.target
-After=graphical-session.target
+Wants=pipewire.service wireplumber.service
+After=graphical-session.target pipewire.service pipewire-pulse.service wireplumber.service
 StartLimitIntervalSec=0
 
 [Service]

@@ -420,8 +420,10 @@ PanelWindow {
             + (ShellState.bluetoothExtended ? 23.0 : 0.0)
             + (ShellState.audioExtended ? 29.0 : 0.0)
             + (ShellState.awakeExtended ? 31.0 : 0.0)
+            + ShellState.centerIslandShiftX * 5.0
 
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: ShellState.centerIslandShiftX
         y: root.isModalHandoff ? ShellState.centerIslandY : Theme.barTopGap
         width: root.panelWidth
         height: ShellState.centerIslandHeight
@@ -1680,94 +1682,119 @@ PanelWindow {
                                     }
                                 }
 
-                                // Toggle 4: Dark / Light Mode Switcher
+                                // Toggle 4: Dual Screenshot Card (Region | Screen)
                                 GlassBox {
-                                    id: qThemeModeCard
+                                    id: qShotCard
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     Layout.preferredWidth: 0
                                     Layout.preferredHeight: 0
                                     cornerRadius: 22
-                                    active: Theme.lightMode && !ShellState.liquidGlassEnabled
-                                    hovered: !ShellState.liquidGlassEnabled && qThemeModeMouse.containsMouse
-                                    pressed: !ShellState.liquidGlassEnabled && qThemeModeMouse.pressed
-                                    opacity: ShellState.liquidGlassEnabled ? 0.48 : 1.0
-                                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                                    hovered: shotRegionMouse.containsMouse || shotFullMouse.containsMouse
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
-                                        spacing: 8
+                                        anchors.margins: 4
+                                        spacing: 3
 
+                                        // Left Half: Region Screenshot
                                         Rectangle {
-                                            Layout.preferredWidth: 28
-                                            Layout.preferredHeight: 28
-                                            radius: 14
-                                            color: qThemeModeCard.active ? Theme.sliderFill : Theme.glassCard
-                                            border.width: qThemeModeCard.active ? 0 : 1
-                                            border.color: Theme.glassBorder
-                                            scale: (!ShellState.liquidGlassEnabled && qThemeModeMouse.pressed) ? 0.90 : ((!ShellState.liquidGlassEnabled && qThemeModeMouse.containsMouse) ? 1.06 : 1.0)
-                                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(170, 115); easing.type: ShellState.animPrimaryEase } }
-                                            Behavior on color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
-                                            Behavior on border.color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            Layout.preferredWidth: 0
+                                            radius: 18
+                                            color: shotRegionMouse.pressed
+                                                ? Theme.glassSurfaceActive
+                                                : (shotRegionMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")
+                                            scale: shotRegionMouse.pressed ? 0.93 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: ShellState.animPrimaryEase } }
+                                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
 
-                                            Text {
+                                            Column {
                                                 anchors.centerIn: parent
-                                                text: Theme.lightMode ? "󰖙" : "󰖔"
-                                                font.family: Theme.iconFont
-                                                font.pixelSize: 14
-                                                color: qThemeModeCard.active ? Theme.sliderFillFg : Theme.text
-                                                Behavior on color { ColorAnimation { duration: ShellState.animDur(220, 150) } }
-                                                rotation: Theme.lightMode ? 180 : 0
-                                                Behavior on rotation {
-                                                    NumberAnimation { duration: ShellState.animDur(360, 260); easing.type: ShellState.animPrimaryEase }
+                                                spacing: 2
+
+                                                Text {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    text: "󰹑"
+                                                    font.family: Theme.iconFont
+                                                    font.pixelSize: 14
+                                                    color: Theme.text
+                                                }
+
+                                                Text {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    text: "Region"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 10
+                                                    font.weight: Font.DemiBold
+                                                    color: shotRegionMouse.containsMouse ? Theme.text : Theme.subtext
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: shotRegionMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    ShellState.controlCenterOpen = false;
+                                                    Quickshell.execDetached([ShellState.script("screenshot.sh"), "--region", "--delay"]);
                                                 }
                                             }
                                         }
 
-                                        ColumnLayout {
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.preferredHeight: 26
+                                            Layout.alignment: Qt.AlignVCenter
+                                            color: Theme.glassBorder
+                                        }
+
+                                        // Right Half: Fullscreen Screenshot
+                                        Rectangle {
                                             Layout.fillWidth: true
-                                            spacing: 1
+                                            Layout.fillHeight: true
+                                            Layout.preferredWidth: 0
+                                            radius: 18
+                                            color: shotFullMouse.pressed
+                                                ? Theme.glassSurfaceActive
+                                                : (shotFullMouse.containsMouse ? Theme.glassSurfaceHover : "transparent")
+                                            scale: shotFullMouse.pressed ? 0.93 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: ShellState.animDur(150, 105); easing.type: ShellState.animPrimaryEase } }
+                                            Behavior on color { ColorAnimation { duration: ShellState.animDur(160, 110) } }
 
-                                            Text {
-                                                text: "Theme"
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 11
-                                                font.weight: Font.Bold
-                                                color: Theme.text
+                                            Column {
+                                                anchors.centerIn: parent
+                                                spacing: 2
+
+                                                Text {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    text: "󰄀"
+                                                    font.family: Theme.iconFont
+                                                    font.pixelSize: 14
+                                                    color: Theme.text
+                                                }
+
+                                                Text {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    text: "Screen"
+                                                    font.family: Theme.fontFamily
+                                                    font.pixelSize: 10
+                                                    font.weight: Font.DemiBold
+                                                    color: shotFullMouse.containsMouse ? Theme.text : Theme.subtext
+                                                }
                                             }
 
-                                            Text {
-                                                text: qThemeModeMouse.glassLockHint
-                                                    ? "Disable Glass first"
-                                                    : (ShellState.liquidGlassEnabled ? "Glass Lock" : (Theme.lightMode ? "Light" : "Dark"))
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 10
-                                                font.weight: qThemeModeMouse.glassLockHint ? Font.DemiBold : Font.Normal
-                                                color: qThemeModeMouse.glassLockHint ? Theme.text : Theme.subtext
-                                            }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: qThemeModeMouse
-                                        anchors.fill: parent
-                                        property bool glassLockHint: false
-                                        Timer {
-                                            id: glassLockHintTimer
-                                            interval: 1600
-                                            repeat: false
-                                            onTriggered: qThemeModeMouse.glassLockHint = false
-                                        }
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (ShellState.liquidGlassEnabled) {
-                                                glassLockHint = true;
-                                                glassLockHintTimer.restart();
-                                            } else {
-                                                ShellState.toggleThemeMode();
+                                            MouseArea {
+                                                id: shotFullMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    ShellState.controlCenterOpen = false;
+                                                    Quickshell.execDetached([ShellState.script("screenshot.sh"), "--fullscreen", "--delay"]);
+                                                }
                                             }
                                         }
                                     }
@@ -1775,120 +1802,27 @@ PanelWindow {
                             }
                         }
 
-                        // BAND 3 (40px): 5 Equal Full-Width Pill Utility Buttons
+                        // BAND 3 (40px): Bottom Circular Icon Dock (Settings & Shortcuts left, Power right)
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 40
                             Layout.maximumHeight: 40
-                            spacing: 10
+                            spacing: 8
 
                             GlassBox {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                Layout.preferredHeight: 40
-                                cornerRadius: 20
-                                hovered: shotRegionMouse.containsMouse
-                                pressed: shotRegionMouse.pressed
-
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Text {
-                                        text: "󰹑"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 14
-                                        color: Theme.text
-                                    }
-
-                                    Text {
-                                        text: "Region"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Theme.text
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: shotRegionMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ShellState.controlCenterOpen = false;
-                                        Quickshell.execDetached([ShellState.script("screenshot.sh"), "--region", "--delay"]);
-                                    }
-                                }
-                            }
-
-                            GlassBox {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                Layout.preferredHeight: 40
-                                cornerRadius: 20
-                                hovered: shotFullMouse.containsMouse
-                                pressed: shotFullMouse.pressed
-
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Text {
-                                        text: "󰄀"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 14
-                                        color: Theme.text
-                                    }
-
-                                    Text {
-                                        text: "Screen"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Theme.text
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: shotFullMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ShellState.controlCenterOpen = false;
-                                        Quickshell.execDetached([ShellState.script("screenshot.sh"), "--fullscreen", "--delay"]);
-                                    }
-                                }
-                            }
-
-                            GlassBox {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.preferredWidth: 40
                                 Layout.preferredHeight: 40
                                 cornerRadius: 20
                                 active: ShellState.settingsOpen
                                 hovered: settingsBtnMouse.containsMouse
                                 pressed: settingsBtnMouse.pressed
 
-                                RowLayout {
+                                Text {
                                     anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Text {
-                                        text: "󰒓"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 13
-                                        color: Theme.text
-                                    }
-
-                                    Text {
-                                        text: "Settings"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Theme.text
-                                    }
+                                    text: "󰒓"
+                                    font.family: Theme.iconFont
+                                    font.pixelSize: 15
+                                    color: Theme.text
                                 }
 
                                 MouseArea {
@@ -1901,32 +1835,19 @@ PanelWindow {
                             }
 
                             GlassBox {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.preferredWidth: 40
                                 Layout.preferredHeight: 40
                                 cornerRadius: 20
                                 active: ShellState.cheatSheetOpen
                                 hovered: cheatBtnMouse.containsMouse
                                 pressed: cheatBtnMouse.pressed
 
-                                RowLayout {
+                                Text {
                                     anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Text {
-                                        text: "󰌌"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 13
-                                        color: Theme.text
-                                    }
-
-                                    Text {
-                                        text: "Shortcuts"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Theme.text
-                                    }
+                                    text: "󰌌"
+                                    font.family: Theme.iconFont
+                                    font.pixelSize: 15
+                                    color: Theme.text
                                 }
 
                                 MouseArea {
@@ -1938,33 +1859,22 @@ PanelWindow {
                                 }
                             }
 
+                            Item { Layout.fillWidth: true }
+
                             GlassBox {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
+                                Layout.preferredWidth: 40
                                 Layout.preferredHeight: 40
                                 cornerRadius: 20
                                 active: ShellState.powerOsdOpen
                                 hovered: pwrMouse.containsMouse
                                 pressed: pwrMouse.pressed
 
-                                RowLayout {
+                                Text {
                                     anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Text {
-                                        text: "󰐥"
-                                        font.family: Theme.iconFont
-                                        font.pixelSize: 14
-                                        color: Theme.text
-                                    }
-
-                                    Text {
-                                        text: "Power"
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Theme.text
-                                    }
+                                    text: "󰐥"
+                                    font.family: Theme.iconFont
+                                    font.pixelSize: 15
+                                    color: Theme.text
                                 }
 
                                 MouseArea {
@@ -2495,6 +2405,8 @@ PanelWindow {
                             Text {
                                 id: collapsedTitleProbe
                                 visible: false
+                                width: floatingTrackInfo.collapsedSlotW
+                                elide: Text.ElideRight
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeNormal
                                 font.weight: Font.DemiBold
@@ -2502,7 +2414,7 @@ PanelWindow {
                             }
 
                             readonly property real collapsedSlotW: Math.max(20, ShellState.centerIslandBaseWidth - 94.5)
-                            readonly property real collapsedCenteredX: 48 + Math.max(0, (collapsedSlotW - Math.min(collapsedTitleProbe.contentWidth, collapsedSlotW)) / 2)
+                            readonly property real collapsedCenteredX: 48 + Math.max(0, (collapsedSlotW - collapsedTitleProbe.paintedWidth) / 2)
                             readonly property real collapsedCenteredY: (Theme.barHeight - collapsedTitleProbe.contentHeight) / 2
 
                             readonly property real targetTextX: {
@@ -2593,6 +2505,13 @@ PanelWindow {
                                     font.pixelSize: 13
                                     font.weight: (ShellState.controlCenterOpen && panelContent.activeTab === 1) || ShellState.mediaToastOpen ? Font.Bold : Font.DemiBold
                                     color: Theme.text
+                                    layer.enabled: ShellState.liquidGlassEnabled && !ShellState.activeMonitorFullscreen
+                                    layer.effect: DropShadow {
+                                        verticalOffset: 1
+                                        radius: 4
+                                        samples: 9
+                                        color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                                    }
                                 }
 
                                 Text {
@@ -2612,6 +2531,13 @@ PanelWindow {
                                     font.pixelSize: 11
                                     font.weight: Font.Medium
                                     color: Theme.subtext
+                                    layer.enabled: ShellState.liquidGlassEnabled && !ShellState.activeMonitorFullscreen
+                                    layer.effect: DropShadow {
+                                        verticalOffset: 1
+                                        radius: 4
+                                        samples: 9
+                                        color: Qt.rgba(0, 0, 0, Theme.lightMode ? 0.22 : 0.78)
+                                    }
                                 }
                             }
                         }
@@ -2671,10 +2597,6 @@ PanelWindow {
                                             color: root.isMprisPlaying ? ShellState.mediaArtColor : Theme.textDim
                                             readonly property real waveVal: ShellState.waveBand(index)
                                             height: 3.5 + 13.5 * waveVal
-
-                                            Behavior on color {
-                                                ColorAnimation { duration: 300; easing.type: Easing.InOutCubic }
-                                            }
                                         }
                                     }
                                 }

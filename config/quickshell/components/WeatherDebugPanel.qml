@@ -47,6 +47,14 @@ PanelWindow {
 
     mask: Region { item: cardMask }
 
+    HyprlandFocusGrab {
+        active: ShellState.weatherDebugOpen && root.visible
+        windows: root.barWindow ? [root, root.barWindow] : [root]
+        onCleared: {
+            ShellState.weatherDebugOpen = false;
+        }
+    }
+
     Item {
         focus: ShellState.weatherDebugOpen
         Keys.onEscapePressed: ShellState.weatherDebugOpen = false
@@ -61,6 +69,13 @@ PanelWindow {
         { mode: "storm",        icon: "󰖓", label: "Thunderstorm" },
         { mode: "snow",         icon: "󰖘", label: "Snowy" },
         { mode: "fog",          icon: "󰖑", label: "Foggy" }
+    ]
+
+    readonly property var soundTests: [
+        { id: "notif",       label: "Notification" },
+        { id: "volume-tick", label: "Volume" },
+        { id: "charge",      label: "Charge" },
+        { id: "startup",     label: "Startup" }
     ]
 
     DesktopCaptureSource {
@@ -442,6 +457,84 @@ PanelWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     ShellState.setWeatherDebugMode(stateItem.modelData.mode);
+                                }
+                            }
+                        }
+                    }
+
+                    // Divider before System Sounds test board
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: Theme.glassBorder
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: 20
+
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "SYSTEM SOUNDS"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            font.weight: Font.Bold
+                            font.letterSpacing: 0.7
+                            color: Theme.textDim
+                        }
+                    }
+
+                    GridLayout {
+                        width: parent.width
+                        columns: 2
+                        columnSpacing: 4
+                        rowSpacing: 4
+
+                        Repeater {
+                            model: root.soundTests
+
+                            delegate: Rectangle {
+                                id: sndPill
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                Layout.preferredHeight: 24
+                                radius: 12
+                                color: sndPillLg.isLiquidActive ? "transparent" : (sndMouse.pressed
+                                    ? Theme.glassSurfaceActive
+                                    : (sndMouse.containsMouse ? Theme.glassSurfaceHover : Theme.glassCard))
+                                border.width: sndPillLg.isLiquidActive ? 0 : 1
+                                border.color: sndMouse.containsMouse ? Theme.glassHighlight : Theme.glassBorder
+                                scale: sndMouse.pressed ? 0.94 : (sndMouse.containsMouse ? 1.02 : 1.0)
+                                Behavior on scale { NumberAnimation { duration: ShellState.animDur(130, 95); easing.type: ShellState.animPrimaryEase } }
+                                Behavior on color { ColorAnimation { duration: ShellState.animDur(130, 95) } }
+
+                                LiquidGlassSurface {
+                                    id: sndPillLg
+                                    anchors.fill: parent
+                                    z: -1
+                                    cornerRadius: 12
+                                    onlyWhenHighlighted: true
+                                    hovered: sndMouse.containsMouse
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: sndPill.modelData.label
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.weight: Font.Medium
+                                    color: sndMouse.containsMouse ? Theme.text : Theme.subtext
+                                }
+
+                                MouseArea {
+                                    id: sndMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ShellState.playSound(sndPill.modelData.id, 1.0, true)
                                 }
                             }
                         }

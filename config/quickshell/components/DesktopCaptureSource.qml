@@ -105,6 +105,10 @@ Item {
     function refreshNow() {
         if (!root.active) return;
         syncWinModel();
+        for (let i = 0; i < winRepeater.count; ++i) {
+            const it = winRepeater.itemAt(i);
+            if (it && it.resetForRefresh) it.resetForRefresh();
+        }
         triggerSettle();
     }
 
@@ -224,6 +228,7 @@ Item {
                     property bool hadContentOnce: false
                     property bool forceRebind: false
                     property int rebindCount: 0
+                    property double lastRebindMs: 0
 
                     Connections {
                         target: winCapture.waylandHandle
@@ -233,10 +238,22 @@ Item {
                         }
                     }
 
+                    function resetForRefresh() {
+                        if (sourceClosed || !root.active || !waylandHandle) return;
+                        if (!hasContent) {
+                            rebindCount = 0;
+                            lastRebindMs = 0;
+                            retryIfEmpty();
+                        }
+                    }
+
                     function retryIfEmpty() {
-                        // Never rebind a window that already had content and lost it (dying/closed toplevel -> fatal wl_display invalid object)
-                        if (hadContentOnce || sourceClosed || !root.active || !waylandHandle) return false;
-                        if (!hasContent && rebindCount < 2) {
+                        // Never touch a closed/dying toplevel (prevents wl_display invalid object)
+                        if (sourceClosed || !root.active || !waylandHandle) return false;
+                        if (!hasContent && rebindCount < 8) {
+                            const now = Date.now();
+                            if (now - lastRebindMs < 280) return true;
+                            lastRebindMs = now;
                             rebindCount++;
                             forceRebind = true;
                             Qt.callLater(function() {

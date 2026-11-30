@@ -34,6 +34,10 @@ Item {
             if (!volMon.initialized) return;
             const sink = Pipewire.defaultAudioSink;
             if (sink && sink.audio) {
+                if (volMon.shellState.startupShellHidden || volMon.shellState.startupSplashActive) {
+                    volMon.lastKnownVolume = sink.audio.volume;
+                    return;
+                }
                 if (Math.abs(sink.audio.volume - volMon.lastKnownVolume) > 0.005) {
                     volMon.lastKnownVolume = sink.audio.volume;
                     volMon.shellState.triggerVolumeOsd();
@@ -44,6 +48,10 @@ Item {
             if (!volMon.initialized) return;
             const sink = Pipewire.defaultAudioSink;
             if (sink && sink.audio) {
+                if (volMon.shellState.startupShellHidden || volMon.shellState.startupSplashActive) {
+                    volMon.lastKnownMuted = sink.audio.muted;
+                    return;
+                }
                 volMon.lastKnownMuted = sink.audio.muted;
                 volMon.shellState.triggerVolumeOsd();
             }

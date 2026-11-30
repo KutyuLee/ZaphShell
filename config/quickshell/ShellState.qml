@@ -19,7 +19,7 @@ Item {
     }
 
     // Dynamic Environment & Paths
-    readonly property string version: "0.4.0"
+    readonly property string version: "0.4.1"
     readonly property string userHome: Quickshell.env("HOME") || ""
     readonly property string configDir: userHome + "/.config/quickshell"
     readonly property string scriptsDir: configDir + "/scripts"
@@ -240,8 +240,37 @@ Item {
     property bool secondaryFullBar: true
     property bool showDebugButton: false
     property bool startupSplashEnabled: true
+    property bool systemSoundsEnabled: true
+    property real systemSoundsVolume: 0.65
+    property var _soundCooldowns: ({})
+
+    function playSound(name, volScale, force) {
+        if (!force && (!root.systemSoundsEnabled || !root.stateLoaded || root.startupSplashActive)) return;
+        if (!force && name === "notif" && root.dndActive) return;
+        const now = Date.now();
+        const minGap = force ? 30 : ((name === "volume-tick") ? 55 : ((name === "charge") ? 900 : 100));
+        const last = root._soundCooldowns[name] || 0;
+        if (now - last < minGap) return;
+        root._soundCooldowns[name] = now;
+        const v = Math.max(0.05, Math.min(1.0, root.systemSoundsVolume * (volScale !== undefined ? volScale : 1.0)));
+        const path = (name === "startup")
+            ? (root.configDir + "/assets/zaphshell-startup.ogg")
+            : (root.configDir + "/assets/sounds/" + name + ".ogg");
+        Quickshell.execDetached([
+            "sh", "-c",
+            "if [ -f \"$1\" ]; then if command -v pw-play >/dev/null 2>&1; then exec pw-play --volume \"$2\" \"$1\"; elif command -v paplay >/dev/null 2>&1; then exec paplay \"$1\"; fi; fi",
+            "_", path, v.toFixed(3)
+        ]);
+    }
+    onSystemSoundsEnabledChanged: {
+        scheduleSaveState();
+        if (systemSoundsEnabled && root.stateLoaded) playSound("volume-tick");
+    }
+    onSystemSoundsVolumeChanged: scheduleSaveState()
     property bool musicAppsOnlyOnIsland: true
     property bool announceMediaChanges: true
+    property bool splitQuickButtonEnabled: true
+    property bool barSectionPillsEnabled: true
     property string animationStyle: "relaxed" // "relaxed" | "snappy"
     readonly property bool isSnappyAnimations: animationStyle === "snappy"
     readonly property int animPrimaryEase: isSnappyAnimations ? Easing.OutCubic : Easing.InOutCubic
@@ -497,8 +526,12 @@ Item {
                             root.startupShellHidden = false;
                         }
                     }
+                    if (typeof obj.systemSoundsEnabled === "boolean") root.systemSoundsEnabled = obj.systemSoundsEnabled;
+                    if (typeof obj.systemSoundsVolume === "number") root.systemSoundsVolume = Math.max(0.1, Math.min(1.0, obj.systemSoundsVolume));
                     if (typeof obj.musicAppsOnlyOnIsland === "boolean") root.musicAppsOnlyOnIsland = obj.musicAppsOnlyOnIsland;
                     if (typeof obj.announceMediaChanges === "boolean") root.announceMediaChanges = obj.announceMediaChanges;
+                    if (typeof obj.splitQuickButtonEnabled === "boolean") root.splitQuickButtonEnabled = obj.splitQuickButtonEnabled;
+                    if (typeof obj.barSectionPillsEnabled === "boolean") root.barSectionPillsEnabled = obj.barSectionPillsEnabled;
                     if (obj.animationStyle === "relaxed" || obj.animationStyle === "snappy") root.animationStyle = obj.animationStyle;
                     if (typeof obj.notifTimeoutSec === "number") root.notifTimeoutSec = Math.max(2, Math.min(15, Math.round(obj.notifTimeoutSec)));
                     if (typeof obj.terminalApp === "string" && obj.terminalApp.trim().length > 0) root.terminalApp = obj.terminalApp.trim();
@@ -545,8 +578,12 @@ Item {
                 secondaryFullBar: root.secondaryFullBar,
                 showDebugButton: root.showDebugButton,
                 startupSplashEnabled: root.startupSplashEnabled,
+                systemSoundsEnabled: root.systemSoundsEnabled,
+                systemSoundsVolume: root.systemSoundsVolume,
                 musicAppsOnlyOnIsland: root.musicAppsOnlyOnIsland,
                 announceMediaChanges: root.announceMediaChanges,
+                splitQuickButtonEnabled: root.splitQuickButtonEnabled,
+                barSectionPillsEnabled: root.barSectionPillsEnabled,
                 animationStyle: root.animationStyle,
                 notifTimeoutSec: root.notifTimeoutSec,
                 terminalApp: root.terminalApp,
@@ -585,8 +622,12 @@ Item {
         root.secondaryFullBar = true;
         root.showDebugButton = false;
         root.startupSplashEnabled = true;
+        root.systemSoundsEnabled = true;
+        root.systemSoundsVolume = 0.65;
         root.musicAppsOnlyOnIsland = true;
         root.announceMediaChanges = true;
+        root.splitQuickButtonEnabled = true;
+        root.barSectionPillsEnabled = true;
         root.animationStyle = "relaxed";
         root.notifTimeoutSec = 5;
         root.dndActive = false;
@@ -671,7 +712,25 @@ Item {
     Process {
         id: loginSplashCheckProc
         command: ["sh", "-c",
-            "dir=\"${XDG_RUNTIME_DIR:-/tmp}\"; sig=\"${HYPRLAND_INSTANCE_SIGNATURE:-session}\"; marker=\"$dir/zaphshell-splash-$sig.done\"; if [ ! -f \"$marker\" ]; then touch \"$marker\"; i=0; while [ \"$i\" -lt 30 ]; do if command -v wpctl >/dev/null 2>&1; then sink_info=\"$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)\"; if printf '%s' \"$sink_info\" | grep -q 'PipeWire:Interface:Node' && ! printf '%s' \"$sink_info\" | grep -qi 'auto_null\\|Dummy'; then break; fi; else break; fi; sleep 0.2; i=$((i + 1)); done; echo play; else echo skip; fi"
+            "dir=\"${XDG_RUNTIME_DIR:-/tmp}\"; sig=\"${HYPRLAND_INSTANCE_SIGNATURE:-session}\"; marker=\"$dir/zaphshell-splash-$sig.done\"; "
+            + "if [ ! -f \"$marker\" ]; then touch \"$marker\"; "
+            + "i=0; while [ \"$i\" -lt 30 ]; do "
+            + "if command -v wpctl >/dev/null 2>&1; then "
+            + "sink_info=\"$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)\"; "
+            + "if printf '%s' \"$sink_info\" | grep -q 'PipeWire:Interface:Node' && ! printf '%s' \"$sink_info\" | grep -qi 'auto_null\\|Dummy'; then break; fi; "
+            + "else break; fi; sleep 0.2; i=$((i + 1)); done; "
+            + "if command -v wpctl >/dev/null 2>&1; then "
+            + "vol_out=\"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)\"; "
+            + "if [ -n \"$vol_out\" ] && ! printf '%s' \"$vol_out\" | grep -q 'MUTED'; then "
+            + "vol=\"$(printf '%s' \"$vol_out\" | awk '{print $2}')\"; "
+            + "if [ -n \"$vol\" ]; then "
+            + "nudged=\"$(awk -v v=\"$vol\" 'BEGIN{n=v-0.01; if(n<0.01) n=v+0.01; printf \"%.2f\", n}')\"; "
+            + "wpctl set-volume @DEFAULT_AUDIO_SINK@ \"$nudged\" >/dev/null 2>&1 || true; "
+            + "sleep 0.06; "
+            + "wpctl set-volume @DEFAULT_AUDIO_SINK@ \"$vol\" >/dev/null 2>&1 || true; "
+            + "sleep 0.12; "
+            + "fi; fi; fi; "
+            + "echo play; else echo skip; fi"
         ]
         stdout: SplitParser {
             onRead: data => {
@@ -774,8 +833,8 @@ Item {
     property bool startupPreviewOpen: false
     property int startupPreviewSeq: 0
     property real weatherDebugCenterX: 300
-    readonly property real weatherDebugTargetWidth: 184
-    readonly property real weatherDebugTargetHeight: 366
+    readonly property real weatherDebugTargetWidth: 216
+    readonly property real weatherDebugTargetHeight: 450
     property real weatherDebugWidth: 44
     property real weatherDebugHeight: 0
     property real smoothWeatherDebugHeight: weatherDebugOpen ? weatherDebugTargetHeight : 0
@@ -1040,6 +1099,19 @@ Item {
         return null;
     }
     readonly property bool showMediaOnIsland: islandMediaPlayer !== null
+
+    onSplitQuickButtonEnabledChanged: scheduleSaveState()
+    onBarSectionPillsEnabledChanged: scheduleSaveState()
+
+    // Split Dynamic Island Quick Settings button (appears to the LEFT of the music pill; both stay centered together)
+    readonly property bool splitQuickDotVisible: splitQuickButtonEnabled && showMediaOnIsland && centerIslandMode === "collapsed" && !lockVisualOpen && !startupShellHidden
+    readonly property real splitQuickDotSize: 30
+    readonly property real splitQuickDotGap: 7
+    property real splitQuickDotProgress: splitQuickDotVisible ? 1.0 : 0.0
+    Behavior on splitQuickDotProgress {
+        NumberAnimation { duration: root.animDur(260, 180); easing.type: root.animPrimaryEase }
+    }
+    readonly property real centerIslandShiftX: 0.5 * (splitQuickDotSize + splitQuickDotGap) * splitQuickDotProgress
 
     onPlayingIslandPlayerChanged: {
         if (root.playingIslandPlayer) {
@@ -2526,17 +2598,17 @@ Item {
         }
     }
 
-    readonly property real targetNotifCenterWidth: Math.max(Theme.notifCenterWidth, rightIslandBaseWidth + 16)
-    readonly property real targetWeatherWidth: Math.max(Theme.weatherCardWidth, rightIslandBaseWidth + 16)
-    readonly property real targetCalendarWidth: Math.max(304, rightIslandBaseWidth + 16)
-    readonly property real calendarHeight: 280
-    readonly property real targetAudioPanelWidth: Math.max(366, rightIslandBaseWidth + 16)
+    readonly property real targetNotifCenterWidth: Math.max(Theme.notifCenterWidth, rightIslandBaseWidth + 30)
+    readonly property real targetWeatherWidth: Math.max(Theme.weatherCardWidth, rightIslandBaseWidth + 30)
+    readonly property real targetCalendarWidth: Math.max(304, rightIslandBaseWidth + 30)
+    readonly property real calendarHeight: 294
+    readonly property real targetAudioPanelWidth: Math.max(366, rightIslandBaseWidth + 30)
     property real audioPanelContentHeight: 376
     readonly property real targetAudioPanelHeight: Math.max(250, Math.min(480, audioPanelContentHeight))
-    readonly property real targetNetworkPanelWidth: Math.max(366, rightIslandBaseWidth + 16)
+    readonly property real targetNetworkPanelWidth: Math.max(366, rightIslandBaseWidth + 30)
     property real networkPanelContentHeight: 300
     readonly property real targetNetworkPanelHeight: Math.max(196, Math.min(436, networkPanelContentHeight))
-    readonly property real targetAwakePanelWidth: Math.max(310, rightIslandBaseWidth + 16)
+    readonly property real targetAwakePanelWidth: Math.max(310, rightIslandBaseWidth + 30)
     readonly property real targetAwakePanelHeight: 216
 
     readonly property real targetRightIslandWidth: {
@@ -3253,6 +3325,7 @@ Item {
             notifHeightExpandAnim.to = root.targetNotifHeight;
             notifHeightExpandAnim.restart();
         }
+        root.playSound("notif");
     }
 
     Connections {
@@ -3790,6 +3863,7 @@ Item {
     }
 
     function triggerVolumeOsd() {
+        root.playSound("volume-tick", 0.72);
         if (!controlCenterOpen && !powerOsdOpen && !sysMenuOpen && !weatherOpen && !audioPanelOpen && !networkPanelOpen && !awakePanelOpen && !trayMenuOpen && !launcherOpen && !emojiPickerOpen && !clipboardOpen && !overviewOpen) {
             activateFocusedMonitorIfIdle();
             kbOsdOpen = false;
@@ -3866,6 +3940,25 @@ Item {
         root.lockVisualOpen = false;
         root.idleFadeActive = false;
         root.isScreenOff = false;
+    }
+
+    // Lightweight AC charger hotplug listener for charge sound
+    Process {
+        id: hardwareSoundMonitor
+        running: root.systemSoundsEnabled
+        command: [
+            "sh", "-c",
+            "command -v udevadm >/dev/null 2>&1 || exit 0; "
+            + "exec stdbuf -oL udevadm monitor --udev --subsystem-match=power_supply --property 2>/dev/null "
+            + "| awk '/^$/{if(sub_==\"power_supply\" && act==\"change\" && onl==\"1\"){print \"charge:on\"; fflush()} "
+            + "act=\"\"; sub_=\"\"; onl=\"\"} "
+            + "/^ACTION=/{act=substr($0,8)} /^SUBSYSTEM=/{sub_=substr($0,11)} /^POWER_SUPPLY_ONLINE=/{onl=substr($0,21)}'"
+        ]
+        stdout: SplitParser {
+            onRead: line => {
+                if (String(line || "").trim() === "charge:on") root.playSound("charge");
+            }
+        }
     }
 
     VolumeMonitor {

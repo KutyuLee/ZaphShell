@@ -1,6 +1,6 @@
 # Maintainer: David <david@localhost>
 pkgname=zaphshell-git
-pkgver=0.4.0.r0.g0000000
+pkgver=0.4.1.r0.g0000000
 pkgrel=1
 pkgdesc="Fluid morphing desktop environment for Hyprland built with Quickshell and Liquid Glass shaders"
 arch=('any')
@@ -54,7 +54,7 @@ pkgver() {
     if git describe --long --tags >/dev/null 2>&1; then
         git describe --long --tags | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
     else
-        printf "0.4.0.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+        printf "0.4.1.r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
     fi
 }
 
@@ -66,6 +66,7 @@ build() {
                     config/quickshell/components/cc/bottom_wave.frag; do
             /usr/lib/qt6/bin/qsb --qt6 -o "${frag}.qsb" "$frag"
         done
+        cp config/quickshell/components/liquid_glass.frag.qsb config/quickshell/components/liquid_glass_v2.frag.qsb
     fi
 }
 

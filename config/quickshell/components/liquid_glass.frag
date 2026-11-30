@@ -113,8 +113,12 @@ void main() {
         }
     }
 
-    // Keep natural, true-to-source refracted colors (no per-pixel luminance darkening or solarized outlines)
-    vec3 glassRgb = mix(refrCol.rgb, uTint.rgb, uTint.a);
+    // Keep natural refracted colors; only apply neutral smoked-glass dimming on very bright / near-white backgrounds
+    // (luma > 0.65) so white text remains crisp and readable without shifting hues on midtones/pastels or inverting rims
+    float srcLuma = dot(refrCol.rgb, vec3(0.2126, 0.7152, 0.0722));
+    float brightMask = smoothstep(0.65, 0.94, srcLuma);
+    vec3 balancedRefr = refrCol.rgb * mix(1.0, 0.42, brightMask);
+    vec3 glassRgb = mix(balancedRefr, uTint.rgb, uTint.a);
 
     // Subtle static top-left glass sheen (zero moving spotlights or idle repaints)
     vec2 normPos = (p_px + b_px) / max(vec2(1.0), uBoxSize);

@@ -23,8 +23,8 @@ Item {
     property real frost: 0.65
 
     property color restTint: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.16) : Qt.rgba(0.16, 0.19, 0.26, 0.08)
-    property color hoverTint: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.24) : Qt.rgba(0.24, 0.28, 0.36, 0.15)
-    property color activeTint: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.34) : Qt.rgba(0.28, 0.34, 0.46, 0.24)
+    property color hoverTint: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.24) : Qt.rgba(1.0, 1.0, 1.0, 0.14)
+    property color activeTint: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.34) : Qt.rgba(1.0, 1.0, 1.0, 0.24)
     property color restRim: Theme.lightMode ? Qt.rgba(1.0, 1.0, 1.0, 0.85) : Qt.rgba(1.0, 1.0, 1.0, 0.72)
     property color hoverRim: Qt.rgba(1.0, 1.0, 1.0, 0.90)
 

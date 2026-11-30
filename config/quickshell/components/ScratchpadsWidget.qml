@@ -79,7 +79,7 @@ Rectangle {
         }
         return false;
     }
-    readonly property real targetWidth: count > 0 ? (count * 22 + Math.max(0, count - 1) * 3) : 0
+    readonly property real targetWidth: count > 0 ? (count * 20 + Math.max(0, count - 1) * 3) : 0
     visible: count > 0
 
     implicitHeight: 26

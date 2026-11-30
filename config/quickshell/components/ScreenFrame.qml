@@ -140,6 +140,18 @@ PanelWindow {
                 desktopCap.refreshNow();
             }
         }
+        function onCalendarOpenChanged() {
+            if (root.ownsActivePanel && ShellState.calendarOpen) {
+                ShellState.scheduleDesktopRefresh(5);
+                desktopCap.refreshNow();
+            }
+        }
+        function onAnyDismissiblePanelOpenChanged() {
+            if (root.ownsActivePanel && ShellState.anyDismissiblePanelOpen) {
+                ShellState.scheduleDesktopRefresh(5);
+                desktopCap.refreshNow();
+            }
+        }
         function onCenterIslandModeChanged() {
             if (root.ownsActivePanel) desktopCap.triggerSettle();
         }
@@ -233,7 +245,7 @@ PanelWindow {
         readonly property bool isSolidDarkModal: root.ownsActivePanel && (ShellState.centerIslandMode === "settings" || ShellState.centerIslandMode === "cheatSheet")
         width: root.ownsActivePanel ? ShellState.centerIslandWidth : ShellState.getSecondaryBarWidth(root.screenName, "center", ShellState.centerIslandBaseWidth)
         height: root.ownsActivePanel ? ShellState.centerIslandHeight : Theme.barHeight
-        x: (root.w - width) / 2
+        x: (root.w - width) / 2 + (root.ownsActivePanel ? ShellState.centerIslandShiftX : 0)
         y: root.ownsActivePanel ? ShellState.centerIslandY : root.barTopY
         radius: root.ownsActivePanel ? ShellState.centerIslandRadius : root.barR
         color: "transparent"
@@ -290,6 +302,40 @@ PanelWindow {
                 && !parent.isSolidDarkModal
                 && (parent.isCenterPrimaryWaveMode || parent.isCenterUtilityWaveMode)
                 && (!ShellState.liquidGlassEnabled || ShellState.centerIslandMode === "mediaToast")
+        }
+    }
+
+    // 2B. Split Dynamic Island Quick Settings Circular Orb (tucks behind and emerges from the left edge of the resting music pill)
+    Rectangle {
+        id: quickDotCapsule
+        z: -1
+        visible: (root.isMainMonitor || ShellState.secondaryFullBar) && root.ownsActivePanel && !root.overlayMode && ShellState.splitQuickDotProgress > 0.01
+        width: ShellState.splitQuickDotSize
+        height: ShellState.splitQuickDotSize
+        radius: width / 2
+        readonly property real restPillLeftX: (root.w - ShellState.centerIslandBaseWidth) / 2 + ShellState.centerIslandShiftX
+        x: restPillLeftX + (1.0 - ShellState.splitQuickDotProgress) * 6.0 - ShellState.splitQuickDotProgress * (width + ShellState.splitQuickDotGap)
+        y: root.barTopY + (Theme.barHeight - height) / 2
+        opacity: ShellState.splitQuickDotProgress
+        scale: 0.45 + 0.55 * ShellState.splitQuickDotProgress
+        color: "transparent"
+        border.width: 0
+
+        StandardCapsuleFill {
+            visible: !root.liquidGlassReady
+        }
+
+        LiquidGlassEffect {
+            anchors.fill: parent
+            visible: root.liquidGlassReady
+            desktopSource: desktopCap.textureSource
+            screenX: quickDotCapsule.x
+            screenY: quickDotCapsule.y
+            screenW: quickDotCapsule.width
+            screenH: quickDotCapsule.height
+            cornerRadius: quickDotCapsule.radius
+            screenWidth: root.w
+            screenHeight: root.h
         }
     }
 

@@ -261,12 +261,13 @@ PanelWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (itemRoot.closeOnClick) {
+                        const shouldClose = itemRoot.closeOnClick;
+                        itemRoot.triggered();
+                        if (shouldClose) {
                             root.confirmActionId = "";
                             sysConfirmTimer.stop();
                             ShellState.sysMenuOpen = false;
                         }
-                        itemRoot.triggered();
                     }
                 }
             }

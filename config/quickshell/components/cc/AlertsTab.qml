@@ -58,7 +58,7 @@ ColumnLayout {
         property real uBevelWidth: bevelWidth
         property real uAberration: 0.08
         property real uFrost: frost
-        fragmentShader: Qt.resolvedUrl("../liquid_glass.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("../liquid_glass_v2.frag.qsb")
     }
 
     // Header Row: Title + Minimal DND & Clear All Glass Buttons
