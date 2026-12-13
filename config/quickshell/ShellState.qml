@@ -19,7 +19,7 @@ Item {
     }
 
     // Dynamic Environment & Paths
-    readonly property string version: "0.4.1"
+    readonly property string version: "0.4.2"
     readonly property string userHome: Quickshell.env("HOME") || ""
     readonly property string configDir: userHome + "/.config/quickshell"
     readonly property string scriptsDir: configDir + "/scripts"
@@ -3942,7 +3942,7 @@ Item {
         root.isScreenOff = false;
     }
 
-    // Lightweight AC charger hotplug listener for charge sound
+    // Lightweight AC charger plug-in listener (Mains only, strict 0 -> 1 edge transition so wireless peripherals never trigger it)
     Process {
         id: hardwareSoundMonitor
         running: root.systemSoundsEnabled
@@ -3950,9 +3950,12 @@ Item {
             "sh", "-c",
             "command -v udevadm >/dev/null 2>&1 || exit 0; "
             + "exec stdbuf -oL udevadm monitor --udev --subsystem-match=power_supply --property 2>/dev/null "
-            + "| awk '/^$/{if(sub_==\"power_supply\" && act==\"change\" && onl==\"1\"){print \"charge:on\"; fflush()} "
-            + "act=\"\"; sub_=\"\"; onl=\"\"} "
-            + "/^ACTION=/{act=substr($0,8)} /^SUBSYSTEM=/{sub_=substr($0,11)} /^POWER_SUPPLY_ONLINE=/{onl=substr($0,21)}'"
+            + "| awk '/^$/{if(sub_==\"power_supply\" && ptype==\"Mains\" && act==\"change\" && dev!=\"\"){"
+            + "if(onl==\"1\" && prev[dev]==\"0\"){print \"charge:on\"; fflush()} "
+            + "if(onl==\"0\" || onl==\"1\"){prev[dev]=onl}} "
+            + "act=\"\"; sub_=\"\"; ptype=\"\"; onl=\"\"; dev=\"\"} "
+            + "/^ACTION=/{act=substr($0,8)} /^SUBSYSTEM=/{sub_=substr($0,11)} /^DEVPATH=/{dev=substr($0,9)} "
+            + "/^POWER_SUPPLY_TYPE=/{ptype=substr($0,19)} /^POWER_SUPPLY_ONLINE=/{onl=substr($0,21)}'"
         ]
         stdout: SplitParser {
             onRead: line => {
